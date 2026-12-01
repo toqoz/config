@@ -8,7 +8,9 @@ let
     stderr = "${stateDir}/log/stderr.log";
   };
   codex = llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex;
-  tailscaleServe = pkgs.callPackage ../../../packages/tailscale-serve.nix { };
+  tailscaleServe = pkgs.callPackage ../../../packages/tailscale-serve.nix {
+    tailscale = config.my.tailscale.cli;
+  };
   service = pkgs.writeShellScript "codex-app-server" (lib.replaceStrings
     [ "@tailscaleServe@" "@codex@" "@port@" "@tokenFile@" ]
     [ (toString tailscaleServe) (lib.getExe codex) (toString appServer.port) appServer.tokenFile ]

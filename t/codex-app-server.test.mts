@@ -14,13 +14,14 @@ function evaluate() {
       flake = builtins.getFlake ("git+file://" + toString ./.);
       home = flake.darwinConfigurations.forge01.config.home-manager.users.agent;
       pkgs = flake.inputs.nixpkgs.legacyPackages.aarch64-darwin;
-      guard = pkgs.callPackage (flake.outPath + "/packages/tailscale-serve.nix") {};
+      guard = pkgs.callPackage (flake.outPath + "/packages/tailscale-serve.nix") { tailscale = home.my.tailscale.cli; };
     in {
       activation = home.home.activation.prepareCodexAppServer;
       stateDir = home.xdg.stateHome + "/codex-app-server";
       helper = flake.inputs.home-manager.outPath + "/lib/bash/home-manager.sh";
       bash = pkgs.bash.outPath + "/bin/bash";
       guard = toString guard;
+      tailscaleCli = home.my.tailscale.cli;
       guardText = builtins.readFile guard;
       serviceText = builtins.readFile (builtins.head home.launchd.agents.codex-app-server.config.ProgramArguments);
       codex = flake.inputs.nixpkgs.lib.getExe flake.inputs.llm-agents.packages.aarch64-darwin.codex;
@@ -134,7 +135,7 @@ if (args.join(' ') === 'status --json') {
 `);
   chmodSync(tailscale, 0o755);
   const guard = join(root, 'tailscale-serve');
-  writeFileSync(guard, contract.guardText.replaceAll('/Applications/Tailscale.app/Contents/MacOS/Tailscale', tailscale));
+  writeFileSync(guard, contract.guardText.replaceAll(contract.tailscaleCli, tailscale));
   chmodSync(guard, 0o755);
   const codex = join(root, 'codex');
   writeFileSync(codex, `#!${process.execPath}

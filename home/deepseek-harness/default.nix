@@ -65,7 +65,9 @@ let
       install -m 755 ${pkgs.replaceVars ./service.sh {
         inherit (service) dataDir;
         port = toString service.port;
-        tailscaleServe = pkgs.callPackage ../../packages/tailscale-serve.nix { };
+        tailscaleServe = pkgs.callPackage ../../packages/tailscale-serve.nix {
+          tailscale = config.my.tailscale.cli;
+        };
       }} "$out/bin/deepseek-harness-service"
       runHook postInstall
     '';

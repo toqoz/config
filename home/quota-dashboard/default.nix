@@ -63,7 +63,9 @@ ${lib.optionalString (cfg.stack.rootUrl != "") "          - GF_SERVER_ROOT_URL=$
     "$docker_bin" compose --project-name quota-dashboard --file ${compose} up --detach --remove-orphans
   '';
 
-  tailscaleServe = pkgs.callPackage ../../packages/tailscale-serve.nix { };
+  tailscaleServe = pkgs.callPackage ../../packages/tailscale-serve.nix {
+    tailscale = config.my.tailscale.cli;
+  };
 
   # `tailscale serve` publishes the loopback-only Grafana over HTTPS on the
   # tailnet, so no certificate needs to be managed here.
