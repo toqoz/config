@@ -38,6 +38,9 @@ stdenv.mkDerivation {
 
   dontStrip = true;
 
+  # `vp upgrade --force` installs into "<version>+force.<pid>.<ts>", so the
+  # wrapper strips that suffix before comparing; otherwise every run would
+  # reinstall and leave another directory behind in $VP_HOME.
   installPhase = ''
     runHook preInstall
     install -Dm755 vp $out/libexec/vp
@@ -49,6 +52,7 @@ stdenv.mkDerivation {
     : "\''${VP_HOME:=\$HOME/.vite-plus}"
     pinned="${version}"
     current=\$(readlink "\$VP_HOME/current" 2>/dev/null || true)
+    current=\''${current%%+*}
     if [ "\$current" != "\$pinned" ] || [ ! -x "\$VP_HOME/current/bin/vp" ]; then
       "$out/libexec/vp" upgrade "\$pinned" --force >&2
     fi
