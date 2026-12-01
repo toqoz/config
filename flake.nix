@@ -124,37 +124,22 @@
             # true, the overlay must live at the nix-darwin `nixpkgs` level.
             nixpkgs.overlays = [
               android-nixpkgs.overlays.default
-              # Local workarounds for nixpkgs-unstable / darwin breakage
-              # encountered after a `nix flake update`. Two clusters:
+              # Local workaround for nixpkgs-unstable / darwin breakage
+              # encountered after a `nix flake update`:
               #
-              # 1. The `pptx` skill pulls `python3Packages.markitdown`,
-              #    whose audio subgraph (pydub, speechrecognition,
-              #    openai-whisper, faster-whisper, av) trips a chain of
-              #    sandbox-killed test/import phases and a transitive
-              #    libcdio-paranoia compile error on darwin. The pptx
-              #    skill only ever uses markitdown for PPTX → markdown
-              #    conversion, so we strip the audio deps from
-              #    markitdown directly — that cuts the failing subtree
-              #    off at the root and avoids per-leaf overrides.
-              #    `ffmpeg-full → ffmpeg-headless` is kept as a belt
-              #    in case any other consumer in the closure pulls
-              #    ffmpeg-full (kvazaar / chromaprint / libcdio-paranoia
-              #    are not built into the headless variant).
-              #
-              # 2. The nixpkgs build of zsh-5.9 (aarch64-darwin) hits a
-              #    SIGCHLD-delivery race in `getoutput → waitforpid →
-              #    signal_suspend → pause` that hangs roughly 1-in-3
-              #    `$(...)` / `<(...)` substitutions at startup, making
-              #    `zsh -i -c '...'` lock up at random. Apple's stock
-              #    `/bin/zsh` (also 5.9) does not exhibit this — measured
-              #    0/20 vs 14/20 hangs across identical rcs. Both are
-              #    zsh 5.9 but built with different patches/libs, so this
-              #    is specific to the nixpkgs derivation, not the zsh
-              #    upstream. Until the regression is tracked down, swap
-              #    only the binary while keeping the package's
-              #    share/zsh/* tree (completions, functions, helpers) so
-              #    the rest of the nix-darwin / Home Manager wiring
-              #    keeps working unchanged.
+              # The `pptx` skill pulls `python3Packages.markitdown`,
+              # whose audio subgraph (pydub, speechrecognition,
+              # openai-whisper, faster-whisper, av) trips a chain of
+              # sandbox-killed test/import phases and a transitive
+              # libcdio-paranoia compile error on darwin. The pptx
+              # skill only ever uses markitdown for PPTX → markdown
+              # conversion, so we strip the audio deps from
+              # markitdown directly — that cuts the failing subtree
+              # off at the root and avoids per-leaf overrides.
+              # `ffmpeg-full → ffmpeg-headless` is kept as a belt
+              # in case any other consumer in the closure pulls
+              # ffmpeg-full (kvazaar / chromaprint / libcdio-paranoia
+              # are not built into the headless variant).
               #
               # `python3Packages` is re-aliased explicitly because the
               # top-level alias in nixpkgs is frozen at the original
@@ -163,12 +148,6 @@
               # otherwise silently fall back to the unpatched python.
               (final: prev: {
                 ffmpeg-full = prev.ffmpeg-headless;
-                zsh = prev.zsh.overrideAttrs (old: {
-                  postFixup = (old.postFixup or "") + ''
-                    rm -f $out/bin/zsh
-                    ln -s /bin/zsh $out/bin/zsh
-                  '';
-                });
                 python3 = prev.python3.override {
                   packageOverrides = _: pyprev: {
                     markitdown = pyprev.markitdown.overridePythonAttrs (old:
