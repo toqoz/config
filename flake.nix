@@ -35,10 +35,6 @@
       url = "github:vercel-labs/agent-browser";
       flake = false;
     };
-    gws = {
-      url = "github:googleworkspace/cli";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     android-nixpkgs = {
       url = "github:tadfisher/android-nixpkgs/stable";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -57,7 +53,6 @@
       anthropic-skills,
       t3-pstack,
       vercel-agent-browser,
-      gws,
       android-nixpkgs,
       ...
     }:
@@ -203,7 +198,6 @@
               inherit anthropic-skills;
               inherit t3-pstack;
               inherit vercel-agent-browser;
-              inherit gws;
             };
             home-manager.users.${username} = {
               imports = [ homeModule ];

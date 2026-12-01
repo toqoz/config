@@ -1,4 +1,4 @@
-{ pkgs, llm-agents, gws, ... }:
+{ pkgs, llm-agents, ... }:
 {
   imports = [
     ./agents/agent-skills
@@ -60,7 +60,7 @@
     slack
     (callPackage ../packages/ntn.nix { })
     (callPackage ../packages/ketch.nix { })
-    gws.packages.${pkgs.stdenv.hostPlatform.system}.default
+    gws
     llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.agent-browser
     ripgrep
     fd
