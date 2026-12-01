@@ -14,11 +14,17 @@ from __future__ import annotations
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+
+try:
+    from compression import zstd
+except ImportError:  # Python < 3.14; only the DeepSeek harness logs need it.
+    zstd = None
 
 CLAUDE_CREDENTIAL_SERVICE = "Claude Code-credentials"
 CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
@@ -37,6 +43,11 @@ TOKEN_HISTORY_SECONDS = 7 * 24 * 3600
 CLAUDE_PROJECTS = "~/.claude/projects"
 CODEX_SESSIONS = "~/.codex/sessions"
 PI_SESSIONS = "~/.pi/agent/sessions"
+DSH_SESSIONS = "~/.local/share/deepseek-harness/state/sessions"
+DSH_SERVICE = "deepseek_harness"
+# One directory per session; each format generation is a separate file
+# (`session.jsonl` for v0, `session.vN.jsonl` later), Zstandard by default.
+DSH_LOG_NAME = re.compile(r"^session(?:\.v(\d+))?\.jsonl(?:\.zstd)?$")
 TOKEN_KINDS = ("input", "output", "cache_read", "cache_write")
 
 # Nominal window lengths, used to compare usage against elapsed time. Monthly
@@ -68,6 +79,10 @@ CODEX_SESSIONS_TO_SCAN = 20
 
 class SourceError(Exception):
     """A source could not be read this pass."""
+
+
+# Failures that leave one DeepSeek harness session log unread this pass.
+DSH_READ_ERRORS = (OSError, ValueError, SourceError) + ((zstd.ZstdError,) if zstd else ())
 
 
 def log(message: str) -> None:
@@ -130,6 +145,8 @@ class Collector:
         self.live: dict[str, dict[str, int]] = {}
         self.buckets: dict[int, dict[str, dict[str, int]]] = {}
         self.offsets: dict[str, dict] = {}
+        # DeepSeek harness progress per session directory, see _scan_dsh_log.
+        self.dsh: dict[str, dict] = {}
         self.now = time.time()
         self.claude_next_at = 0.0
         self._load_state()
@@ -160,6 +177,13 @@ class Collector:
         for path, entry in (stored.get("offsets") or {}).items():
             if isinstance(entry, dict) and isinstance(entry.get("offset"), int):
                 self.offsets[path] = entry
+        for directory, entry in (stored.get("dsh") or {}).items():
+            if (
+                isinstance(entry, dict)
+                and isinstance(entry.get("path"), str)
+                and all(isinstance(entry.get(key), int) for key in ("offset", "size", "seq", "time", "cut"))
+            ):
+                self.dsh[directory] = entry
 
     def _save_state(self) -> None:
         if not self.state_path:
@@ -177,6 +201,7 @@ class Collector:
                         "live": self.live,
                         "buckets": {str(hour): value for hour, value in self.buckets.items()},
                         "offsets": self.offsets,
+                        "dsh": self.dsh,
                     },
                     handle,
                 )
@@ -385,8 +410,12 @@ class Collector:
             )
 
     def collect_tokens(self) -> None:
-        """Accumulate token totals from the Claude Code and Codex logs."""
+        """Accumulate token totals from the agents' session logs."""
         cutoff = self.now - TOKEN_HISTORY_SECONDS
+        try:
+            self._collect_dsh_tokens(os.path.expanduser(DSH_SESSIONS), cutoff)
+        except Exception as error:  # noqa: BLE001 - keep the other services' totals flowing
+            self.fail(f"tokens_{DSH_SERVICE}", error)
         sources = (
             ("claude_code", os.path.expanduser(CLAUDE_PROJECTS), claude_token_deltas),
             ("codex", os.path.expanduser(CODEX_SESSIONS), codex_token_deltas),
@@ -565,6 +594,84 @@ class Collector:
         entry["offset"] = offset
         entry["last_id"] = last_id
         self.offsets[path] = entry
+
+    def _collect_dsh_tokens(self, root: str, cutoff: float) -> None:
+        """Count DeepSeek harness usage, one session directory at a time."""
+        logs = dsh_session_logs(root)
+        for directory in [key for key in self.dsh if key not in logs]:
+            del self.dsh[directory]
+        for directory, path in logs.items():
+            try:
+                size = os.path.getsize(path)
+                mtime = os.path.getmtime(path)
+            except OSError:
+                continue
+            if mtime <= cutoff:
+                self.dsh.pop(directory, None)
+                continue
+            entry = self.dsh.get(directory)
+            if entry is not None and entry["path"] == path and entry["size"] == size:
+                continue
+            try:
+                self._scan_dsh_log(directory, path, entry, cutoff)
+            except DSH_READ_ERRORS as error:
+                self.fail(f"tokens_{DSH_SERVICE}", error)
+
+    def _scan_dsh_log(self, directory: str, path: str, entry: dict | None, cutoff: float) -> None:
+        """Count the usage a session log gained since the previous pass.
+
+        The log is append-only, so normally only the bytes after the stored
+        offset are decoded. Progress is also kept as the newest `seq` and event
+        time: a truncated or unreadable tail falls back to a full read filtered
+        by `seq`, and a new format generation (which may renumber events) is
+        filtered by time.
+        """
+        compressed = path.endswith(".zstd")
+        with open(path, "rb") as handle:
+            data = handle.read()
+
+        same_generation = entry is not None and entry["path"] == path
+        rows = None
+        if same_generation and entry["offset"] <= len(data):
+            try:
+                rows, consumed = dsh_decode(data[entry["offset"]:], compressed)
+                consumed += entry["offset"]
+                state = {key: entry[key] for key in ("cut", "provider", "model") if key in entry}
+            except DSH_READ_ERRORS:
+                rows = None
+        if rows is None:
+            rows, consumed = dsh_decode(data, compressed)
+            state = {}
+
+        if entry is None:
+            # First sight: history inside the token window, not live traffic.
+            after_seq, after_time, live = None, cutoff * 1000, False
+        elif same_generation:
+            after_seq, after_time, live = entry["seq"], None, True
+        else:
+            after_seq, after_time, live = None, entry["time"], True
+
+        for seq, occurred, provider, model, deltas in dsh_usage_events(rows, state):
+            if after_seq is not None and seq <= after_seq:
+                continue
+            if after_time is not None and occurred <= after_time:
+                continue
+            self._add_tokens(DSH_SERVICE, provider, model, deltas, occurred / 1000, live)
+
+        seqs = [row["seq"] for row in rows if isinstance(row.get("seq"), int)]
+        times = [int(row["time"]) for row in rows if isinstance(row.get("time"), (int, float))]
+        previous_seq = entry["seq"] if same_generation else -1
+        previous_time = entry["time"] if entry is not None else 0
+        self.dsh[directory] = {
+            "path": path,
+            "size": len(data),
+            "offset": consumed,
+            "seq": max([previous_seq, *seqs]),
+            "time": max([previous_time, *times]),
+            "cut": state.get("cut", -1),
+            "provider": state.get("provider", "unknown"),
+            "model": state.get("model", "unknown"),
+        }
 
     # -- transport --------------------------------------------------------
     def otlp_body(self) -> dict:
@@ -788,6 +895,140 @@ def pi_token_deltas(record: dict) -> dict[str, int] | None:
         "cache_read": int(usage.get("cacheRead") or 0),
         "cache_write": int(usage.get("cacheWrite") or 0),
     }
+
+
+def dsh_session_logs(root: str) -> dict[str, str]:
+    """Map each session directory to its newest format generation."""
+    newest: dict[str, tuple[int, str]] = {}
+    for directory, _, names in os.walk(root):
+        for name in names:
+            match = DSH_LOG_NAME.match(name)
+            if not match:
+                continue
+            version = int(match.group(1) or 0)
+            if directory not in newest or version > newest[directory][0]:
+                newest[directory] = (version, os.path.join(directory, name))
+    return {directory: path for directory, (_, path) in newest.items()}
+
+
+def zstd_complete_frames(data: bytes) -> tuple[bytes, int]:
+    """Decompress concatenated frames, leaving a torn final frame unread.
+
+    Returns the decompressed bytes and how many input bytes they came from.
+    """
+    if zstd is None:
+        raise SourceError("reading Zstandard session logs needs Python 3.14")
+    if not data:
+        return b"", 0
+    try:
+        return zstd.decompress(data), len(data)
+    except zstd.ZstdError:
+        pass
+    # Slow path, only while the writer is mid-append: walk frame by frame and
+    # stop before the incomplete one.
+    chunks = []
+    consumed = 0
+    view = memoryview(data)
+    while consumed < len(data):
+        decompressor = zstd.ZstdDecompressor()
+        chunk = decompressor.decompress(view[consumed:])
+        if not decompressor.eof:
+            break
+        chunks.append(chunk)
+        consumed = len(data) - len(decompressor.unused_data)
+    return b"".join(chunks), consumed
+
+
+def dsh_decode(data: bytes, compressed: bool) -> tuple[list[dict], int]:
+    """Parse the complete records of a session log suffix and the bytes they span."""
+    if compressed:
+        text, consumed = zstd_complete_frames(data)
+    else:
+        consumed = data.rfind(b"\n") + 1
+        text = data[:consumed]
+    rows = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows, consumed
+
+
+def dsh_token_deltas(usage) -> dict[str, int] | None:
+    """Token usage of one DeepSeek harness model call, keyed by kind.
+
+    The harness reports disjoint counts: `inputTokens` excludes cached input.
+    """
+    if not isinstance(usage, dict):
+        return None
+    return {
+        "input": int(usage.get("inputTokens") or 0),
+        "output": int(usage.get("outputTokens") or 0),
+        "cache_read": int(usage.get("cacheReadTokens") or 0),
+        "cache_write": int(usage.get("cacheWriteTokens") or 0),
+    }
+
+
+def dsh_stream_usage(stream) -> dict | None:
+    """The last usage chunk of an embedded model stream, if any."""
+    usage = None
+    for record in stream if isinstance(stream, list) else []:
+        chunk = record.get("chunk") if isinstance(record, dict) else None
+        if isinstance(chunk, dict) and chunk.get("type") == "usage":
+            usage = chunk.get("usage")
+    return usage
+
+
+def dsh_usage_events(rows: list[dict], state: dict) -> list[tuple[int, int, str, str, dict[str, int]]]:
+    """Usage records a session owns, as (seq, time ms, provider, model, deltas).
+
+    A forked session (subagent, bot turn) starts with a copy of its ancestor's
+    events up to the last `session/end-seed` tagged `inherited`; that usage is
+    already counted in the ancestor's own log, so only later events count.
+    The route comes from the latest `request/context`; compaction summaries
+    name their own. `state` carries the cut and the route between calls and
+    is updated in place.
+    """
+    events = [
+        row for row in rows
+        if isinstance(row.get("seq"), int) and isinstance(row.get("time"), (int, float))
+    ]
+    for row in events:
+        data = row.get("data")
+        if row.get("type") == "session/end-seed" and isinstance(data, dict) and data.get("inherited") is True:
+            state["cut"] = max(state.get("cut", -1), row["seq"])
+    found = []
+    for row in events:
+        data = row.get("data") if isinstance(row.get("data"), dict) else {}
+        kind = row.get("type")
+        if kind == "request/context":
+            for key in ("provider", "model"):
+                if isinstance(data.get(key), str) and data[key]:
+                    state[key] = data[key]
+            continue
+        provider = state.get("provider", "unknown")
+        model = state.get("model", "unknown")
+        if kind == "assistant/message":
+            usage = data.get("usage")
+        elif kind == "compaction/summary":
+            usage = data.get("usage")
+            provider = data.get("provider") if isinstance(data.get("provider"), str) else provider
+            model = data.get("model") if isinstance(data.get("model"), str) else model
+        elif kind == "assistant/attempt":
+            usage = dsh_stream_usage(data.get("stream"))
+        else:
+            continue
+        if row["seq"] <= state.get("cut", -1):
+            continue
+        deltas = dsh_token_deltas(usage)
+        if deltas and any(deltas.values()):
+            found.append((row["seq"], int(row["time"]), provider, model, deltas))
+    return found
 
 
 def last_codex_rate_limits(path: str, max_lines: int = 5000) -> dict | None:

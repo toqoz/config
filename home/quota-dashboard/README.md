@@ -37,7 +37,7 @@ All sources are read-only. Nothing refreshes a token.
 | `codex` | Newest `~/.codex/sessions/**/*.jsonl`, last `token_count` event's `rate_limits` | Scans sessions newest-first until one has `rate_limits`. Observation time is the event's own `timestamp` (file mtime as fallback). |
 | `ollama_cloud` | Local Ollama server: `/api/balance` | The server holds the cloud login, so no API key is needed. |
 | `opencode_go` | `GET https://opencode.ai/inference/go/v1/usage` with the `opencode-go` key from `~/.pi/agent/auth.json` | `rolling` / `weekly` / `monthly` percentages and reset times. |
-| `tokens` | Claude Code `~/.claude/projects/**/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, Pi `~/.pi/agent/sessions/**/*.jsonl` | Tokens are counted from each log once, tracked by byte offset. Claude repeats every assistant message twice; the duplicate id is skipped. Pi is counted under `service="pi"` whatever provider it called. |
+| `tokens` | Claude Code `~/.claude/projects/**/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, Pi `~/.pi/agent/sessions/**/*.jsonl`, DeepSeek harness `~/.local/share/deepseek-harness/state/sessions/*/*/session.v*.jsonl.zstd` | Tokens are counted from each log once, tracked by byte offset. Claude repeats every assistant message twice; the duplicate id is skipped. Pi is counted under `service="pi"` and the DeepSeek harness under `service="deepseek_harness"`, whatever provider they called. See [DeepSeek harness](#deepseek-harness) for its fork handling. |
 
 Grok Build is intentionally not collected yet.
 
@@ -101,8 +101,8 @@ published on `127.0.0.1:9090` for it, and the API is loopback-only plus
 
 ## Tokens
 
-Claude Code, Codex, and Pi write per-request token counts to their own JSONL
-logs.
+Claude Code, Codex, Pi, and the DeepSeek harness write per-request token
+counts to their own JSONL logs.
 The collector reads only the bytes it has not seen yet, keyed by file offset in
 the state file, and stores hourly buckets for the last eight days.
 
@@ -114,6 +114,28 @@ Each record is attributed to a provider and model: Claude messages carry it in
 `session_meta` and the model from the latest `turn_context`, and Pi messages
 carry both. The dashboard sums the per-host series by service/provider/model,
 so the breakdown covers both machines.
+
+### DeepSeek harness
+
+The harness (forge01 only) keeps one directory per session and writes
+Zstandard-framed JSONL, one frame per append; Python 3.14's
+`compression.zstd` reads it without extra dependencies. Usage comes from
+`assistant/message` and `compaction/summary` events plus the last usage chunk
+of failed `assistant/attempt` streams, attributed to the route in the latest
+`request/context` (compaction names its own).
+
+Forked sessions (bot turns, subagents) start with a copy of their ancestor's
+events up to the last `session/end-seed` tagged `inherited`. That prefix is
+already counted in the ancestor's log and is skipped; on forge01 it is over
+90% of all usage records, so counting it would inflate totals many times
+over.
+
+Progress per session is the byte offset of the last complete frame plus the
+newest `seq` and event time. Normally only new frames are decoded and a torn
+final frame waits for the next pass. If the tail cannot be decoded (the
+harness rewrites a torn tail after a crash), the whole log is reread and
+filtered by `seq`; a new format generation, which may renumber events, is
+filtered by event time.
 
 Window sums are computed in the collector rather than with `increase()`:
 PromQL extrapolates to the requested range, which inflates a 24h sum when only
@@ -154,6 +176,10 @@ curl -s --get http://localhost:3370/api/datasources/uid/prometheus/resources/api
   totals are much larger than billable tokens. The breakdown table and the API
   report the cached share (`kind="cache_read"`) separately. `CLAUDE_CODE_ENABLE_TELEMETRY`
   plus cumulative temporality and Codex's `[otel]` tables are the next step.
+- DeepSeek harness session-title requests log no usage and are not counted.
+  Its Codex and Claude Code subagents run as ephemeral threads or with
+  `persistSession: false`, so their tokens appear in neither tool's logs; the
+  account-level quotas still include them.
 - The Claude OAuth usage endpoint and the OpenCode Go usage endpoint are not
   documented public APIs; a change on their side shows up as a stale value and
   a rising `collector_errors_total`.

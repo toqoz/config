@@ -158,6 +158,171 @@ class TokenParsingTest(unittest.TestCase):
             self.assertEqual(instance.tokens["claude_code"]["anthropic"]["claude-x"]["input"], 12)
 
 
+NOW = collector.to_epoch("2026-12-01T12:00:00Z")
+NOW_MS = int(NOW * 1000)
+
+
+def dsh_header(seeded=False):
+    return {"type": "session", "version": 4, "id": "s", "createdAt": NOW_MS, "isSeeded": seeded}
+
+
+def dsh_event(seq, kind, data, minutes_ago=10):
+    return {"type": kind, "seq": seq, "time": NOW_MS - minutes_ago * 60_000, "data": data}
+
+
+def dsh_message(seq, usage, minutes_ago=10):
+    return dsh_event(seq, "assistant/message", {"turn": 1, "step": 1, "usage": usage}, minutes_ago)
+
+
+ROUTE = {"provider": "ollama-cloud", "model": "deepseek-v4.1-flash", "contextWindow": 1048576}
+
+
+class DeepSeekHarnessTokenTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.root))
+        self.session = os.path.join(self.root, "--project--", "session-1")
+        os.makedirs(self.session)
+        self.path = os.path.join(self.session, "session.v4.jsonl.zstd")
+
+    def append(self, rows, path=None):
+        """Append one durable batch: a single Zstandard frame, as the harness does."""
+        text = "".join(json.dumps(row) + "\n" for row in rows).encode()
+        with open(path or self.path, "ab") as handle:
+            handle.write(collector.zstd.compress(text))
+
+    def scan(self, instance=None):
+        instance = instance or collector.Collector("forge01")
+        instance.now = NOW
+        instance._collect_dsh_tokens(self.root, NOW - collector.TOKEN_HISTORY_SECONDS)
+        return instance
+
+    def totals(self, instance, store="tokens"):
+        return getattr(instance, store).get("deepseek_harness", {})
+
+    def test_usage_is_split_into_disjoint_kinds(self):
+        self.assertEqual(
+            collector.dsh_token_deltas({"inputTokens": 790, "outputTokens": 2442,
+                                        "totalTokens": 387360, "cacheReadTokens": 384128}),
+            {"input": 790, "output": 2442, "cache_read": 384128, "cache_write": 0},
+        )
+
+    def test_fork_copied_usage_is_not_counted(self):
+        self.append([
+            dsh_header(seeded=True),
+            dsh_event(0, "request/context", ROUTE),
+            dsh_message(1, {"inputTokens": 1000, "outputTokens": 10}),
+            dsh_event(2, "session/end-seed", {}),
+            dsh_message(3, {"inputTokens": 2000, "outputTokens": 20}),
+            dsh_event(4, "session/end-seed", {"inherited": True}),
+            dsh_message(5, {"inputTokens": 7, "outputTokens": 3, "cacheReadTokens": 90}),
+        ])
+        kinds = self.totals(self.scan())["ollama-cloud"]["deepseek-v4.1-flash"]
+        self.assertEqual((kinds["input"], kinds["output"], kinds["cache_read"]), (7, 3, 90))
+
+    def test_compaction_and_failed_attempts_are_counted(self):
+        self.append([
+            dsh_header(),
+            dsh_event(0, "request/context", ROUTE),
+            dsh_event(1, "compaction/summary", {
+                "provider": "opencode-go", "model": "glm-5.3",
+                "usage": {"inputTokens": 5, "outputTokens": 6, "cacheReadTokens": 7}}),
+            dsh_event(2, "assistant/attempt", {"turn": 1, "step": 1, "stream": [
+                {"type": "chunk", "chunk": {"type": "usage", "usage": {"inputTokens": 1}}},
+                {"type": "chunk", "chunk": {"type": "usage", "usage": {"inputTokens": 4, "outputTokens": 2}}},
+                {"type": "chunk", "chunk": {"type": "finish"}},
+            ]}),
+            dsh_event(3, "assistant/attempt", {"turn": 1, "step": 2, "stream": [
+                {"type": "chunk", "chunk": {"type": "usage", "usage": {"inputTokens": 0, "outputTokens": 0}}},
+            ]}),
+        ])
+        totals = self.totals(self.scan())
+        self.assertEqual(totals["opencode-go"]["glm-5.3"]["cache_read"], 7)
+        self.assertEqual(totals["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 4)
+        self.assertEqual(totals["ollama-cloud"]["deepseek-v4.1-flash"]["output"], 2)
+
+    def test_first_sight_counts_only_the_token_window(self):
+        self.append([
+            dsh_header(),
+            dsh_event(0, "request/context", ROUTE),
+            dsh_message(1, {"inputTokens": 100}, minutes_ago=8 * 24 * 60),
+            dsh_message(2, {"inputTokens": 5}),
+        ])
+        instance = self.scan()
+        self.assertEqual(self.totals(instance)["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 5)
+        self.assertEqual(self.totals(instance, "live"), {})
+
+    def test_appended_frames_are_counted_once_as_live(self):
+        self.append([dsh_header(), dsh_event(0, "request/context", ROUTE), dsh_message(1, {"inputTokens": 5})])
+        instance = self.scan()
+        self.append([dsh_message(2, {"inputTokens": 7}, minutes_ago=1)])
+        self.scan(instance)
+        self.scan(instance)
+        self.assertEqual(self.totals(instance)["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 12)
+        self.assertEqual(self.totals(instance, "live")["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 7)
+
+    def test_a_torn_final_frame_waits_for_the_writer(self):
+        self.append([dsh_header(), dsh_event(0, "request/context", ROUTE), dsh_message(1, {"inputTokens": 5})])
+        instance = self.scan()
+        frame = collector.zstd.compress((json.dumps(dsh_message(2, {"inputTokens": 7}, minutes_ago=1)) + "\n").encode())
+        with open(self.path, "ab") as handle:
+            handle.write(frame[:-3])
+        self.scan(instance)
+        self.assertEqual(self.totals(instance)["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 5)
+        with open(self.path, "ab") as handle:
+            handle.write(frame[-3:])
+        self.scan(instance)
+        self.assertEqual(self.totals(instance)["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 12)
+        self.assertEqual(instance.errors, {})
+
+    def test_a_rewritten_log_is_filtered_by_seq(self):
+        rows = [dsh_header(), dsh_event(0, "request/context", ROUTE), dsh_message(1, {"inputTokens": 5})]
+        self.append(rows)
+        instance = self.scan()
+        # Torn-tail recovery rewrites the file, so the stored offset no longer
+        # lands on a frame boundary.
+        os.unlink(self.path)
+        self.append(rows[:1])
+        self.append(rows[1:] + [dsh_message(2, {"inputTokens": 7}, minutes_ago=1)])
+        self.scan(instance)
+        self.assertEqual(self.totals(instance)["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 12)
+
+    def test_a_new_generation_is_filtered_by_time(self):
+        self.append([dsh_header(), dsh_event(0, "request/context", ROUTE), dsh_message(1, {"inputTokens": 5})])
+        instance = self.scan()
+        # A format migration copies the history into the next generation and
+        # may renumber it; only events after the last one seen are new.
+        successor = os.path.join(self.session, "session.v5.jsonl.zstd")
+        self.append([
+            dsh_header(),
+            dsh_event(10, "request/context", ROUTE),
+            dsh_message(11, {"inputTokens": 5}),
+            dsh_message(12, {"inputTokens": 7}, minutes_ago=1),
+        ], successor)
+        self.scan(instance)
+        self.assertEqual(self.totals(instance)["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 12)
+
+    def test_progress_survives_a_restart(self):
+        state = os.path.join(self.root, "state.json")
+        self.append([dsh_header(), dsh_event(0, "request/context", ROUTE), dsh_message(1, {"inputTokens": 5})])
+        first = self.scan(collector.Collector("forge01", state))
+        first._save_state()
+        self.append([dsh_message(2, {"inputTokens": 7}, minutes_ago=1)])
+        second = self.scan(collector.Collector("forge01", state))
+        self.assertEqual(self.totals(second)["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 12)
+        self.assertEqual(self.totals(second, "live")["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 7)
+
+    def test_plain_logs_are_read_up_to_the_last_complete_line(self):
+        path = os.path.join(self.session, "session.v4.jsonl")
+        with open(path, "w") as handle:
+            handle.write(json.dumps(dsh_header()) + "\n")
+            handle.write(json.dumps(dsh_event(0, "request/context", ROUTE)) + "\n")
+            handle.write(json.dumps(dsh_message(1, {"inputTokens": 5})) + "\n")
+            handle.write(json.dumps(dsh_message(2, {"inputTokens": 7}))[:20])
+        instance = self.scan()
+        self.assertEqual(self.totals(instance)["ollama-cloud"]["deepseek-v4.1-flash"]["input"], 5)
+
+
 class WindowSecondsTest(unittest.TestCase):
     def test_nominal_lengths_follow_the_window(self):
         instance = collector.Collector("remilis")
