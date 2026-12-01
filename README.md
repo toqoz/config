@@ -125,7 +125,7 @@ Updating `flake.lock` does not update local package pins.
 | T3 pstack | [toqoz/t3-pstack](https://github.com/toqoz/t3-pstack) | `flake.lock`: `t3-pstack` |
 | Anthropic | [anthropics/skills](https://github.com/anthropics/skills) | `flake.lock`: `anthropic-skills` |
 | agent-browser | [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser) | `flake.lock`: `vercel-agent-browser` |
-| ketch | [1broseidon/ketch](https://github.com/1broseidon/ketch) | [packages/ketch.nix](packages/ketch.nix) |
+| ketch | [1broseidon/ketch](https://github.com/1broseidon/ketch) | nixpkgs `ketch.src` (matches the installed CLI) |
 | modern-web-guidance | [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance), distributed through npm | [packages/modern-web-guidance.nix](packages/modern-web-guidance.nix) |
 
 Skill selection and local adaptations live in
@@ -150,7 +150,6 @@ Unless noted below, these packages have no configured app self-update path.
 | Package | Definition |
 | ------- | ---------- |
 | Kanary | [Package](packages/kanary.nix) |
-| ketch | [Package](packages/ketch.nix) |
 | modern-web-guidance | [Package](packages/modern-web-guidance.nix) |
 | ntn | [Package](packages/ntn.nix) |
 | jrf, oj | [Package](packages/jrf.nix) |

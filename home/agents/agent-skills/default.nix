@@ -1,6 +1,5 @@
 { lib, pkgs, hostName, vercel-agent-browser, t3-pstack, ... }:
 let
-  ketch = pkgs.callPackage ../../../packages/ketch.nix { };
   modern-web-guidance = pkgs.callPackage ../../../packages/modern-web-guidance.nix { };
   modernWebGuidanceBin = "${modern-web-guidance}/bin/modern-web-guidance";
   injectAfterFrontmatter = note: content:
@@ -83,8 +82,10 @@ in
         path = vercel-agent-browser;
         subdir = "skills";
       };
+      # nixpkgs installs only the binary; take the skill from the same
+      # tagged source so the CLI and its instructions stay in step.
       ketch = {
-        path = "${ketch}/share/ketch";
+        path = pkgs.ketch.src;
         subdir = "skills";
       };
       googlechrome-modern-web-guidance = {

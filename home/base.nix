@@ -59,7 +59,7 @@
     mariadb.client
     slack
     (callPackage ../packages/ntn.nix { })
-    (callPackage ../packages/ketch.nix { })
+    ketch
     gws
     llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.agent-browser
     ripgrep
