@@ -9,8 +9,8 @@ let
   oj = buildRubyGem rec {
     inherit ruby;
     gemName = "oj";
-    version = "3.17.7";
-    source.sha256 = "sha256-eiHTrI5USoUPHNr3EbDIFEulh9FNPkkXwIVf17BIPbc=";
+    version = "3.17.8";
+    source.sha256 = "sha256-ai2bk+8onLpqv4wzFzxykg2NrCeZvYn3PDU5lHpzAwY=";
 
     meta = with lib; {
       description = "Optimized JSON parser and object serializer for Ruby";
