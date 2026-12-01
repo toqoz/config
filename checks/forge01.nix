@@ -237,7 +237,11 @@ assert lib.assertMsg (
   && !(lib.elem "tailscale-app" (map (cask: cask.name) forge.homebrew.casks))
   && !(forge.my.apps ? tailscale)
   && forgeHome.my.tailscale.cli == lib.getExe forge.services.tailscale.package
-) "forge01 must run tailscaled instead of the Tailscale app so it can serve Tailscale SSH";
+  && lib.hasInfix
+    (builtins.unsafeDiscardStringContext
+      "${lib.getExe forge.services.tailscale.package} set --ssh --operator=agent")
+    forge.system.activationScripts.postActivation.text
+) "forge01 must run tailscaled instead of the Tailscale app and enable Tailscale SSH on switch";
 assert lib.assertMsg (
   forgeHome.android-sdk.enable
   && forgeHome.android-sdk.finalPackage.outPath == remilisHome.android-sdk.finalPackage.outPath
