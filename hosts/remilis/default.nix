@@ -22,6 +22,7 @@
       ../../darwin/apps/paper-design.nix
       ../../darwin/apps/safari.nix
       ../../darwin/apps/system-preferences.nix
+      ../../darwin/apps/tailscale.nix
       ../../darwin/apps/t3code.nix
       ../../darwin/apps/zed.nix
       ../../darwin/agent-instructions.nix

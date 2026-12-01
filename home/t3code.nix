@@ -145,9 +145,10 @@ in
           HOME = config.home.homeDirectory;
           T3CODE_HOST = "127.0.0.1";
           T3CODE_PORT = toString config.my.t3code.server.port;
-          # /usr/local/bin carries the Tailscale.app CLI shim; launchd does
-          # not read the shell rc that puts it on PATH, and `t3 serve
-          # --tailscale-serve` shells out to `tailscale`.
+          # `t3 serve --tailscale-serve` shells out to `tailscale`, and
+          # launchd does not read the shell rc. /usr/local/bin carries the
+          # Tailscale.app CLI shim; hosts on tailscaled get it from
+          # /run/current-system/sw/bin (darwin/tailscaled.nix drops the shim).
           PATH = lib.concatStringsSep ":" (config.home.sessionPath ++ [
             "/usr/local/bin"
             "${config.home.profileDirectory}/bin"

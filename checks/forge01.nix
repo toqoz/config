@@ -29,8 +29,10 @@ let
   extraHome = lib.subtractLists
     (toolPaths remilisHome ++ paths forgeDeepseek ++ paths forgePnpm ++ paths forgeT3Code)
     (toolPaths forgeHome);
+  # forge01 runs tailscaled (for the Tailscale SSH server), so its CLI is
+  # the one permitted environment.systemPackages divergence.
   extraSystem = lib.subtractLists
-    (paths remilis.environment.systemPackages)
+    (paths remilis.environment.systemPackages ++ [ forge.services.tailscale.package.outPath ])
     (paths forge.environment.systemPackages);
   normalize = home: lib.replaceStrings [ home.home.homeDirectory ] [ "$HOME" ];
   sameText = path:
@@ -226,10 +228,16 @@ assert lib.assertMsg (
 ) "forge01 must share 1Password desktop and CLI while keeping the Safari extension on remilis";
 assert lib.assertMsg (
   lib.elem "tailscale-app" (map (cask: cask.name) remilis.homebrew.casks)
-  && forge.my.apps.tailscale == remilis.my.apps.tailscale
-  && !(forge.services.tailscale.enable or false)
-  && !(remilis.services.tailscale.enable or false)
-) "both hosts must use the shared Tailscale app without the Nix daemon";
+  && remilis.my.apps ? tailscale
+  && !remilis.services.tailscale.enable
+  && remilisHome.my.tailscale.cli == "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+) "remilis must use the Tailscale app without the Nix daemon";
+assert lib.assertMsg (
+  forge.services.tailscale.enable
+  && !(lib.elem "tailscale-app" (map (cask: cask.name) forge.homebrew.casks))
+  && !(forge.my.apps ? tailscale)
+  && forgeHome.my.tailscale.cli == lib.getExe forge.services.tailscale.package
+) "forge01 must run tailscaled instead of the Tailscale app so it can serve Tailscale SSH";
 assert lib.assertMsg (
   forgeHome.android-sdk.enable
   && forgeHome.android-sdk.finalPackage.outPath == remilisHome.android-sdk.finalPackage.outPath
