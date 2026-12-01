@@ -8,10 +8,10 @@ let
   # Nix-built binary. Keep the official binary intact for this application.
   node = pkgs.stdenvNoCC.mkDerivation {
     pname = "deepseek-node";
-    version = "24.21.0";
+    version = "24.23.0";
     src = pkgs.fetchurl {
-      url = "https://nodejs.org/dist/v24.21.0/node-v24.21.0-darwin-arm64.tar.gz";
-      hash = "sha256-vtfupTJeEQjzLOUijd1qXw8IpJnuQqp0Qq6lg3AvYFc=";
+      url = "https://nodejs.org/dist/v24.23.0/node-v24.23.0-darwin-arm64.tar.gz";
+      hash = "sha256-/O7r9XwfTxiqaqkhFOYOOlX6ijEhD/+sUqKIaySpV8Y=";
     };
     dontFixup = true;
     installPhase = ''
