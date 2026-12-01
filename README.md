@@ -138,7 +138,7 @@ with `switch-<host>` on each Mac.
 Some updates require work outside this repository:
 
 - Personal upstreams: update and publish `toqoz/t3-pstack`, then advance its lock here. Update the DeepSeek Harness application using the fork ops `sync.sh --install`; Nix manages its toolchain and service.
-- Self-updating apps and App Store apps: update on each Mac through the app or store. A Nix lock update does not select their versions.
+- Self-updating apps: update on each Mac through the app. A Nix lock update does not select their versions.
 - macOS and Xcode Command Line Tools: update through Apple's system tools on each Mac.
 - Project dependencies and project-specific runtimes: update their owning repositories and lockfiles.
 
@@ -169,7 +169,6 @@ Casks with `auto_updates true` use their app updater and are skipped by Brew.
 | ----------- | -------- |
 | Brew on switch | `portless` (formula), `capcut`, `macskk` |
 | App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `stablyai/orca/orca`, `tailscale-app`, `zed` |
-| App Store; also Brew on switch | `1Password for Safari` |
 
 Cask policies checked on 2026-11-08. Definitions live in `darwin/apps/`.
 To force an update when an app updater falls behind:

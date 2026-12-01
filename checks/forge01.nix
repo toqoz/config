@@ -224,8 +224,7 @@ assert lib.assertMsg (
   forge.programs._1password.enable
   && forge.programs._1password.package.outPath == remilis.programs._1password.package.outPath
   && forge.my.apps."1password" == remilis.my.apps."1password"
-  && remilis.homebrew.masApps."1Password for Safari" == 1569813296
-) "forge01 must share 1Password desktop and CLI while keeping the Safari extension on remilis";
+) "forge01 must share 1Password desktop and CLI with remilis";
 assert lib.assertMsg (
   lib.elem "tailscale-app" (map (cask: cask.name) remilis.homebrew.casks)
   && remilis.my.apps ? tailscale
