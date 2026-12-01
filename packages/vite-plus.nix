@@ -5,7 +5,7 @@
   runtimeShell,
 }:
 let
-  version = "1.4.0";
+  version = "1.8.0";
   inherit (stdenv.hostPlatform) system;
   # The `vp` binary is a Rust dispatcher: most subcommands invoke a Node.js
   # entrypoint at `../node_modules/vite-plus/dist/bin.js` relative to the
@@ -20,7 +20,7 @@ let
   sources = {
     "aarch64-darwin" = {
       suffix = "darwin-arm64";
-      hash = "sha256-h8OmqE6TVswjuyHwbGUJ3/M892WTS/9mO6RAQCqO4rU=";
+      hash = "sha256-Rc6iHrXSZR1VFRtu0oXi7mzpJwPv8PwJm4Q1e69rLtY=";
     };
   };
   src = sources.${system} or (throw "Unsupported system: ${system}");
