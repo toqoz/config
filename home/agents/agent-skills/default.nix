@@ -28,32 +28,34 @@ ${modernWebGuidanceBin} <command> [args...]
 The package and its model/assets are pinned by Nix, so do not install or fetch it with `npx`.
 
 '';
-      rewritten = builtins.replaceStrings [
-        "npx -y modern-web-guidance@latest"
-        "npx -y modern-web-guidance…"
-        "npx.cmd"
-        "npx --offline"
-        "## Using npx / pnpx"
-        "## Using npx"
-        "Run `modern-web-guidance` directly with `npx`."
-        "using `npx`"
-        "with `npx`"
-        "pnpx modern-web-guidance@latest"
-        "Prefer `pnpx` over `npx` if `pnpm` is available (note: `pnpx` does not use the `-y` flag)."
-      ] [
-        modernWebGuidanceBin
-        modernWebGuidanceBin
-        modernWebGuidanceBin
-        modernWebGuidanceBin
-        "## Using the Nix-pinned command"
-        "## Using the Nix-pinned command"
-        "Run the Nix-pinned command shown in the local override above."
-        "using the Nix-pinned command"
-        "with the Nix-pinned command"
-        modernWebGuidanceBin
-        "Use the Nix-pinned command shown in the local override above."
-      ] original;
+      # Rules match the upstream SKILL.md text; when a bump rewords it, the
+      # leftover check below fails the build instead of shipping npx advice.
+      # replaceStrings tries patterns in list order, so whole bullets come
+      # before the shorter fragments they contain.
+      rules = [
+        {
+          from = "- **Runner & Permissions**: Prefer `pnpx` over `npx` if `pnpm` is available (`pnpx` does not use `-y`); on Windows, use `npx.cmd`. When requesting tool permissions, allowlist `npx -y modern-web-guidance@latest *` (or `pnpx modern-web-guidance@latest *`) specifically, never bare `npx *` or `pnpx *`.";
+          to = "- **Runner & Permissions**: Use the Nix-pinned command shown in the local override above. When requesting tool permissions, allowlist `${modernWebGuidanceBin} *` specifically.";
+        }
+        {
+          from = "- **Sandboxes & Network**: Fetching `modern-web-guidance` requires outbound network access. In sandboxed or approval-gated environments (e.g., Codex, Claude Code), **proactively request approval/allowlisting with network access BEFORE the first execution** to avoid timeouts, and set `NPM_CONFIG_CACHE=/tmp/npm-cache` if `~/.npm` is read-only.";
+          to = "- **Sandboxes & Network**: The Nix-pinned command ships its guides and search model, so it needs no package download or network access.";
+        }
+        {
+          from = "- **Offline**: If the command hangs due to being offline, retry with `npx --offline …`.\n";
+          to = "";
+        }
+        { from = "npx -y modern-web-guidance@latest"; to = modernWebGuidanceBin; }
+        { from = "## Using npx / pnpx"; to = "## Using the Nix-pinned command"; }
+        { from = "with `npx`"; to = "with the Nix-pinned command"; }
+      ];
+      rewritten = builtins.replaceStrings
+        (map (rule: rule.from) rules)
+        (map (rule: rule.to) rules)
+        original;
     in
+    assert lib.assertMsg (!(lib.hasInfix "npx" rewritten))
+      "modern-web-guidance: SKILL.md still mentions npx after the Nix rewrite; update the rules in home/agents/agent-skills/default.nix for the new upstream text.";
     injectAfterFrontmatter nixUsage rewritten;
 in
 {
