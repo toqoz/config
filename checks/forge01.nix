@@ -93,6 +93,7 @@ assert lib.assertMsg (
   remilisDeepseek == [ ]
   && !(remilisHome.home.activation ? deepseekHarnessDataDir)
   && !(remilisHome.launchd.agents ? deepseek-harness)
+  && !(remilisHome.launchd.agents ? ds-bot-api-serve)
 ) "remilis must not install or run deepseek-harness";
 assert lib.assertMsg (
   lib.elem "writeBoundary" deepseekPrepare.after

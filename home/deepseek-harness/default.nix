@@ -4,6 +4,15 @@ let
     port = 3080;
     dataDir = "${config.xdg.dataHome}/deepseek-harness";
   };
+
+  # DS Bot's external API gateway (`/v1/*` and `/mcp`). DS Bot owns the
+  # listener: it is off by default and enabled in Settings → Connect → API,
+  # which binds 127.0.0.1 on this port. Keep the two in sync by hand.
+  dsBotApiPort = 17830;
+
+  tailscaleServe = pkgs.callPackage ../../packages/tailscale-serve.nix {
+    tailscale = config.my.tailscale.cli;
+  };
   # The runtime's native loader inspects Node machine code and rejects the
   # Nix-built binary. Keep the official binary intact for this application.
   node = pkgs.stdenvNoCC.mkDerivation {
@@ -65,9 +74,7 @@ let
       install -m 755 ${pkgs.replaceVars ./service.sh {
         inherit (service) dataDir;
         port = toString service.port;
-        tailscaleServe = pkgs.callPackage ../../packages/tailscale-serve.nix {
-          tailscale = config.my.tailscale.cli;
-        };
+        inherit tailscaleServe;
       }} "$out/bin/deepseek-harness-service"
       runHook postInstall
     '';
@@ -118,6 +125,26 @@ in
       Umask = 63;
       StandardOutPath = "${service.dataDir}/log/stdout.log";
       StandardErrorPath = "${service.dataDir}/log/stderr.log";
+    };
+  };
+
+  # Publish the DS Bot API gateway on the tailnet. Serve keeps the proxy while
+  # the gateway is off (requests then fail with 502); every request still needs
+  # one of DS Bot's own Bearer tokens.
+  launchd.agents.ds-bot-api-serve = {
+    enable = true;
+    domain = "user";
+    config = {
+      ProgramArguments = [ "${tailscaleServe}" (toString dsBotApiPort) ];
+      RunAtLoad = true;
+      KeepAlive = false;
+      # Re-assert the proxy after a Tailscale login or tunnel restart.
+      StartInterval = 600;
+      ThrottleInterval = 60;
+      ProcessType = "Background";
+      Umask = 63;
+      StandardOutPath = "${service.dataDir}/log/ds-bot-api-serve.log";
+      StandardErrorPath = "${service.dataDir}/log/ds-bot-api-serve.log";
     };
   };
 
