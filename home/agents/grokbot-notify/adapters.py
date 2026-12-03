@@ -6,13 +6,17 @@ import re
 from store import Store, state_path
 
 
-BLOCK = re.compile(r'^\s*<grokbot-notify>\s*(.*?)\s*</grokbot-notify>', re.S)
+# T3 Code prepends one provenance line to prompts it relays. It is the only text
+# allowed before the block, so quoted examples later in a prompt stay ignored.
+LEAD = r'^\s*(?:\[T3 Code:[^\]\n]*\]\s*)?'
+BLOCK = re.compile(LEAD + r'<grokbot-notify>\s*(.*?)\s*</grokbot-notify>', re.S)
+OPENING = re.compile(LEAD + r'<grokbot-notify>')
 
 
 def directive(prompt):
     match = BLOCK.match(prompt)
     if not match:
-        if prompt.lstrip().startswith('<grokbot-notify>'):
+        if OPENING.match(prompt):
             raise ValueError('registration_invalid')
         return None
     try:

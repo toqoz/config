@@ -18,8 +18,10 @@ Grok Bot puts this block at the beginning of each new native session's prompt:
 Work instructions follow here.
 ```
 
-The parser accepts leading whitespace. It ignores examples quoted later in the
-prompt and rejects malformed leading blocks. No `request_id` or `version` is
+The parser accepts leading whitespace and the single `[T3 Code: ...]` provenance
+line that T3 Code prepends to relayed prompts; no other text may precede the
+block. It ignores examples quoted later in the prompt and rejects malformed
+leading blocks. No `request_id` or `version` is
 accepted. If `T3CODE_THREAD_ID` is present, it must match the registered thread.
 
 Routes belong to T3 threads. A separate binding maps each provider's native

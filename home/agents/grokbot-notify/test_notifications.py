@@ -60,6 +60,23 @@ class NotificationTests(unittest.TestCase):
                 directive(text)
         self.assertEqual(directive(' \n' + block())['grok_bot_id'], 'bot')
 
+    def test_t3_provenance_line_may_precede_the_block_but_nothing_else_can(self):
+        t3 = "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]"
+        self.assertEqual(directive(t3 + '\n\n' + block())['grok_bot_id'], 'bot')
+        self.assertEqual(directive('\n ' + t3 + '\n' + block())['t3_code_thread_id'], 't3-thread')
+        self.assertEqual(directive(t3 + '\n\n<grokbot-notify>{"unregister":true}</grokbot-notify>'),
+                         {'unregister': True})
+        self.assertIsNone(directive(t3 + '\n\nQuoted example: ' + block()))
+        self.assertIsNone(directive(t3 + '\n' + t3 + '\n' + block()))
+        self.assertIsNone(directive('[Other: note]\n' + block()))
+        with self.assertRaises(ValueError):
+            directive(t3 + '\n\n<grokbot-notify>{')
+        self.assertIsNone(self.hook('UserPromptSubmit', prompt=t3 + '\nWork'))
+        self.assertFalse(self.path.exists())
+        self.hook('UserPromptSubmit', provider='claude', prompt=t3 + '\n\n' + block())
+        self.hook('Stop', provider='claude', last_assistant_message='Done')
+        self.assertEqual([p['status'] for p in self.payloads()], ['response_observed'])
+
     def test_routes_survive_reopen_and_blockless_followup_but_not_new_sessions(self):
         self.begin()
         self.hook('Stop', last_assistant_message='First')
