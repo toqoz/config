@@ -6,6 +6,7 @@
     # Preserve Homebrew declaration order when combining shared and host apps.
     imports = builtins.sort (a: b: toString a < toString b) ((import ../../darwin/base.nix) ++ [
       ../../darwin/apps/rpi-imager.nix
+      ../../darwin/ghalet
       ../../darwin/tailscaled.nix
     ]);
 
