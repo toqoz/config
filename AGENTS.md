@@ -32,6 +32,7 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | Shared agent instructions | `home/agents/AGENTS.md` |
 | Agent skills | `home/agents/skills/<skill-name>/SKILL.md` |
 | ras01 object storage buckets, IAM users, policies | `hosts/ras01/object-storage.nix` (module: `nixos/object-storage/`) |
+| forge01 GitHub Actions runner VM (Lima template, ghalet version) | `darwin/ghalet/` (operations: `darwin/ghalet/README.md`) |
 
 ## Workspace Context
 
