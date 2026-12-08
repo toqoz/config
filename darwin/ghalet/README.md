@@ -19,7 +19,7 @@
 git pull --ff-only
 nix run .#switch-forge01
 limactl validate /etc/ghalet/lima.yaml
-limactl start --name=ghalet /etc/ghalet/lima.yaml
+limactl start --tty=false --name=ghalet /etc/ghalet/lima.yaml
 limactl shell --workdir=/ ghalet
 ```
 
@@ -52,7 +52,7 @@ debのバージョン判定、ファイル名、リリースURL、SHA-256を同�
 これで `/etc/ghalet/lima.yaml` は更新される。作成済みVMには作成時の定義がコピーされているため、以下の反映も必要になる。
 
 1. GitHubで実行中の長いジョブが終わったことを確認し、ゲスト内で下記の「正常停止」を実施する。
-2. forge01で `limactl stop ghalet`、続けて `limactl edit ghalet` を実行する。エディタでインスタンスの `provision:` ブロックを、更新済みの `/etc/ghalet/lima.yaml` の同じブロックに置き換えて保存する。
+2. forge01で `limactl stop ghalet`、続けて `limactl edit --start=false ghalet` を実行する。エディタでインスタンスの `provision:` ブロックを、更新済みの `/etc/ghalet/lima.yaml` の同じブロックに置き換えて保存する。
 3. forge01で `limactl start ghalet` を実行する。起動時に新しいdebのハッシュを検証してインストールする。
 4. ゲスト内で `dpkg-query -W ghalet` のバージョンを確認し、初回と同じ `config validate`、`systemctl enable --now ghalet`、`status`、テストジョブを実行する。
 
@@ -75,7 +75,7 @@ sudo journalctl -u ghalet -n 50 --no-pager
 
 旧VMが動く場合は、ゲストの `/etc/ghalet/config.yaml` から対象scope、scale set名、使用中のrunner groupや並列数を控える。旧VMを残して、新VMでテストが通ってから切り替えを確定する。
 
-1. **forge01**で最新のテンプレートを適用し、`limactl start --name=ghalet-next /etc/ghalet/lima.yaml` を実行する。新VMのghaletサービスは初期状態では停止している。
+1. **forge01**で最新のテンプレートを適用し、`limactl start --tty=false --name=ghalet-next /etc/ghalet/lima.yaml` を実行する。新VMのghaletサービスは初期状態では停止している。
 2. **GitHub**で既存Appの設定から新しい秘密鍵を発行する。Appの **Client ID** と対象インストールの **Installation ID** を確認する。旧鍵は切り替えが終わるまで保持する。
 3. **新ゲスト**に `limactl shell --workdir=/ ghalet-next` で入り、`sudoedit /etc/ghalet/config.yaml` で静的設定を作成する。次は初回例の最小構成。運用中のscope、scale set名、runner group、並列数に合わせる。
 
