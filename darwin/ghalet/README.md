@@ -115,4 +115,8 @@ ssh -T agent@forge01 '/opt/homebrew/bin/limactl shell --workdir=/ ghalet-next su
 この構成は信頼するworkflow向け。管理サービスの `ghalet` とジョブ用の `ghalet-runner` は別ユーザーだが、
 同じVM上のジョブはrunnerユーザーのホームを共有する。Mac側のホーム共有とSSH agent転送は無効にしている。
 
-参考資料　[ghalet v0.3.0 初回登録](https://github.com/Songmu/ghalet/blob/v0.3.0/docs/app-setup.md) · [鍵管理](https://github.com/Songmu/ghalet/blob/v0.3.0/docs/credentials.md) · [停止と後処理](https://github.com/Songmu/ghalet/blob/v0.3.0/docs/operations.md)
+## 参考資料
+
+- [ghalet v0.3.0 初回登録](https://github.com/Songmu/ghalet/blob/v0.3.0/docs/app-setup.md)
+- [鍵管理](https://github.com/Songmu/ghalet/blob/v0.3.0/docs/credentials.md)
+- [停止と後処理](https://github.com/Songmu/ghalet/blob/v0.3.0/docs/operations.md)
