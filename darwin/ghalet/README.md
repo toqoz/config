@@ -14,31 +14,28 @@ runnerはorganization単位で登録し、使えるリポジトリはGitHubのru
 
 ## 1. 初回セットアップ
 
-**forge01のmacOS上**で、設定をマージした `main` から適用する。Limaは通常の
-`agent` ユーザーで操作する。
+1. **GitHub**でorganizationの Settings → Actions → Runner groups → New runner group から、
+   runner group `forge01` を作る。Repository access は **Selected repositories** にして、
+   runnerを使うリポジトリを選ぶ。ghaletはrunner groupを作らないため、先に用意する。
+2. **forge01のmacOS上**で、設定をマージした `main` から適用する。Limaは通常の `agent` ユーザーで操作する。
 
-```sh
-git pull --ff-only
-nix run .#switch-forge01
-```
+   ```sh
+   git pull --ff-only
+   nix run .#switch-forge01
+   ```
 
-**GitHub**でorganizationの Settings → Actions → Runner groups を開き、runner group `forge01` を作る。
-Repository access は **Selected repositories** にして、runnerを使うリポジトリを選ぶ。
-ghaletはrunner groupを作らないため、先に用意しておく。
+3. **Appを承認するブラウザがあるMac**（remilisなど）から、コールバック用のポートを転送して
+   `ghalet-vm-setup` を実行する。forge01の画面で操作する場合は `ssh` なしで実行する。
 
-**Appを承認するブラウザがあるMac**（remilisなど）から、コールバック用のポートを転送して
-`ghalet-vm-setup` を実行する。forge01の画面で操作する場合は `ssh` なしで実行する。
+   ```sh
+   ssh -t -L 8765:127.0.0.1:8765 agent@forge01 ghalet-vm-setup --scope ORG --scale-set forge01-linux --runner-group forge01 --autostart
+   ```
 
-```sh
-ssh -t -L 8765:127.0.0.1:8765 agent@forge01 ghalet-vm-setup --scope ORG --scale-set forge01-linux --runner-group forge01 --autostart
-```
-
-表示されたURLをブラウザで開き、Appの作成とorganizationへのインストールを承認して、最後の確認に `y` で答える。
-途中で止まったら同じ引数で再実行する。引数を変えると別のAppが作られる。設定ができた後の再実行では
-`--scope`、`--scale-set`、`--runner-group` は不要。`--autostart` はmacOSログイン時にVMを起動する。
-
-runner groupで選んだリポジトリで `runs-on: forge01-linux` の信頼済みworkflowを1件実行し、
-ジョブが引き受けられ、期待どおり完了することを確認する。
+   表示されたURLをブラウザで開き、Appの作成とorganizationへのインストールを承認して、最後の確認に `y` で答える。
+   途中で止まったら同じ引数で再実行する。引数を変えると別のAppが作られる。設定ができた後の再実行では
+   `--scope`、`--scale-set`、`--runner-group` は不要。`--autostart` はmacOSログイン時にVMを起動する。
+4. runner groupで選んだリポジトリで `runs-on: forge01-linux` の信頼済みworkflowを1件実行し、
+   ジョブが引き受けられ、期待どおり完了することを確認する。
 
 ### ツールキャッシュ
 
