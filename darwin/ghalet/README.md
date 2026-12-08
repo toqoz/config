@@ -47,6 +47,20 @@ runnerはorganization単位で登録し、使えるリポジトリはGitHubのru
 ツールキャッシュはrunner groupで許可したリポジトリのジョブ間で共有され、古いバージョンは自動では消えない。
 容量が増えたらゲストで `/var/lib/ghalet-runner/toolcache` の中を消す。
 
+### Playwright
+
+テンプレートの2つ目のprovisionが、PlaywrightのChromiumが使うライブラリと `fonts-noto-cjk` を入れる。
+ライブラリはplaywright-coreの依存表（`ubuntu26.04` のchromium）から取った。headlessで動かす前提で、xvfbや追加フォントは入れない。
+ジョブにsudoはないため、workflowでは `--with-deps` を付けずに `npx playwright install chromium` を使い、`sudo apt-get` は書かない。
+ブラウザはrunnerユーザーのホーム（`~/.cache/ms-playwright`）に残り、ジョブ間で共有される。
+
+Chromiumが共有ライブラリの不足で起動しないときは、パッケージを `lima.yaml` に足す。
+作成済みVMには、テンプレートを適用した後に**remilis**から次を実行する。VMの再起動は不要で、実行中のジョブはそのまま続く。
+
+```sh
+ssh agent@forge01 'limactl template yq /etc/ghalet/lima.yaml ".provision[1].script" | limactl shell --workdir=/ ghalet sudo sh -s'
+```
+
 ### 並列数とVMのリソース
 
 **remilis**から `ghalet-vm-resize` で、同時に動かすジョブ数とVMのCPU・メモリを変える。渡した値だけを変え、
