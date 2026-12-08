@@ -1,12 +1,14 @@
 # forge01 の GitHub Actions runner 運用
 
 `forge01` のLima上でUbuntu arm64を起動し、公式deb版のghaletをsystemdで動かす。
-以下はghalet v0.3.0、対象リポジトリ `kidscannon/study`、workflowの
+runnerはorganization単位で登録し、使えるリポジトリはGitHubのrunner groupで選ぶ。
+以下はghalet v0.3.0、organization `ORG`（実際の名前に置き換える）、runner group `forge01`、workflowの
 `runs-on: forge01-linux` を使う例。LimaのVM名とGitHubのscale set名は別に管理する。
 
 | 作業 | 残るもの | GitHub Appの操作 |
 |---|---|---|
 | 初回セットアップ | 新しいVMとscale setを作る | Appの作成とインストールを承認 |
+| 使えるリポジトリを変える | VMと設定はそのまま | 不要（runner groupの設定だけ） |
 | 既存VMでghaletを更新 | VMディスク、認証情報、依存キャッシュ | 不要 |
 | VMを作り直す | GitHub側のApp、installation、同じscale set | 既存Appに新しい秘密鍵を発行 |
 
@@ -20,28 +22,40 @@ git pull --ff-only
 nix run .#switch-forge01
 ```
 
+**GitHub**でorganizationの Settings → Actions → Runner groups を開き、runner group `forge01` を作る。
+Repository access は **Selected repositories** にして、runnerを使うリポジトリを選ぶ。
+ghaletはrunner groupを作らないため、先に用意しておく。
+
 **Appを承認するブラウザがあるMac**（remilisなど）から、コールバック用のポートを転送して
 `ghalet-vm-setup` を実行する。forge01の画面で操作する場合は `ssh` なしで実行する。
 
 ```sh
-ssh -t -L 8765:127.0.0.1:8765 agent@forge01 ghalet-vm-setup --autostart
+ssh -t -L 8765:127.0.0.1:8765 agent@forge01 ghalet-vm-setup --scope ORG --scale-set forge01-linux --runner-group forge01 --autostart
 ```
 
 スクリプトは次を順に行い、済んでいる手順は飛ばす。途中で止まったら同じコマンドを再実行する。
 
 1. `/etc/ghalet/lima.yaml` を検証し、VM `ghalet` を作成または起動する。
-2. ゲストに `/etc/ghalet/config.yaml` がなければ、`ghalet systemd app setup` を
-   `--scope kidscannon/study --scale-set forge01-linux --listen 127.0.0.1:8765` で実行する。
-   表示されたURLをブラウザで開き、Appの作成と対象リポジトリへのインストールを承認する。
+2. ゲストに `/etc/ghalet/config.yaml` がなければ、渡した `--scope`、`--scale-set`、
+   `--runner-group` で `ghalet systemd app setup --listen 127.0.0.1:8765` を実行する。
+   表示されたURLをブラウザで開き、Appの作成とorganizationへのインストールを承認する。
+   organization単位のrunnerは、インストール時に選ぶリポジトリではなくrunner groupで利用範囲が決まる。
    ウィザードが秘密鍵をVM内で暗号化し、設定を作成する。最後の確認には `y` で答える。
 3. `runner.user` が `ghalet-runner` であることを確かめ、`config validate`、
    `systemctl enable --now ghalet`、`status --fail-on-error` を実行する。
 4. `--autostart` を付けた場合は、macOSログイン時にVMを起動するよう `limactl autostart enable` を実行する。
 
-対象やVM名は `--scope`、`--scale-set`、`--name` で変えられる。
+`--scope` と `--scale-set` は設定ができるまで必須で、設定ができた後は設定ファイルが対象を決める。
+VM名は `--name` で変えられる。
 
-対象リポジトリで `runs-on: forge01-linux` の信頼済みworkflowを1件実行し、ジョブが引き受けられ、
-期待どおり完了することを確認する。
+runner groupで選んだリポジトリで `runs-on: forge01-linux` の信頼済みworkflowを1件実行し、
+ジョブが引き受けられ、期待どおり完了することを確認する。
+
+### 使えるリポジトリを変える
+
+GitHubでorganizationの Settings → Actions → Runner groups → `forge01` を開き、
+Repository access の選択を変えて保存する。VMやghaletの設定は変えない。
+既定では公開リポジトリは使えない。この構成は信頼するworkflow向けなので、公開リポジトリは許可しない。
 
 ## 2. 既存VMで更新する
 
@@ -82,7 +96,8 @@ sudo journalctl -u ghalet -n 50 --no-pager
 runner:
   user: ghalet-runner
 targets:
-  - scope: kidscannon/study
+  - scope: ORG
+    runnerGroup: forge01
     scaleSet: forge01-linux
 logs:
   root: /var/log/ghalet/runners

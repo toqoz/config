@@ -46,20 +46,37 @@ const serviceSteps = [
   `${shell}sudo ghalet status --fail-on-error --config /etc/ghalet/config.yaml`,
 ];
 
+const target = ['--scope', 'org', '--scale-set', 'label'];
+
 test('first run creates the VM, runs the App wizard, and starts the service', () => {
-  const { status, stderr, calls } = run({ list: 'other Running\n' });
+  const { status, stderr, calls } = run({ list: 'other Running\n' }, target);
   assert.equal(status, 0, stderr);
   assert.deepEqual(calls, [
     'validate /tmpl.yaml',
     'list --format {{.Name}} {{.Status}}',
     'start --tty=false --name=ghalet /tmpl.yaml',
     `${shell}sudo test -e /etc/ghalet/config.yaml`,
-    `${shell}sudo ghalet systemd app setup --scope kidscannon/study --scale-set forge01-linux --listen 127.0.0.1:8765`,
+    `${shell}sudo ghalet systemd app setup --scope org --scale-set label --listen 127.0.0.1:8765`,
     ...serviceSteps,
   ]);
 });
 
+test('rerun on a running VM resumes the wizard until config exists', () => {
+  const { status, stderr, calls } = run({ list: 'ghalet Running\n' }, target);
+  assert.equal(status, 0, stderr);
+  assert.ok(!calls.some((c) => c.startsWith('start ')), calls.join('\n'));
+  assert.ok(calls.includes(`${shell}sudo ghalet systemd app setup --scope org --scale-set label --listen 127.0.0.1:8765`));
+});
+
+test('the wizard needs a scope and scale set', () => {
+  const { status, stderr, calls } = run({ list: 'ghalet Running\n' }, ['--scope', 'org']);
+  assert.equal(status, 2);
+  assert.match(stderr, /--scope and --scale-set/);
+  assert.ok(!calls.some((c) => c.includes('app setup')), calls.join('\n'));
+});
+
 test('rerun starts a stopped VM and skips the wizard once config exists', () => {
+  // No target options: the existing configuration decides the targets.
   const { status, stderr, calls } = run({ list: 'ghalet Stopped\n', configExists: true });
   assert.equal(status, 0, stderr);
   assert.deepEqual(calls, [
@@ -71,12 +88,11 @@ test('rerun starts a stopped VM and skips the wizard once config exists', () => 
   ]);
 });
 
-test('options select the instance, target, and autostart', () => {
+test('options select the instance, runner group, and autostart', () => {
   const { status, stderr, calls } = run({ list: 'next Running\n' },
-    ['--name', 'next', '--scope', 'org/repo', '--scale-set', 'label', '--autostart']);
+    ['--name', 'next', ...target, '--runner-group', 'group', '--autostart']);
   assert.equal(status, 0, stderr);
-  assert.ok(!calls.some((c) => c.startsWith('start ')), calls.join('\n'));
-  assert.ok(calls.includes('shell --workdir=/ next sudo ghalet systemd app setup --scope org/repo --scale-set label --listen 127.0.0.1:8765'));
+  assert.ok(calls.includes('shell --workdir=/ next sudo ghalet systemd app setup --scope org --scale-set label --listen 127.0.0.1:8765 --runner-group group'));
   assert.equal(calls.at(-1), 'autostart enable next');
 });
 

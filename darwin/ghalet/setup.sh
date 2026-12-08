@@ -6,25 +6,30 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-usage: ghalet-vm-setup [--name NAME] [--scope SCOPE] [--scale-set NAME] [--autostart]
+usage: ghalet-vm-setup [--name NAME] [--scope SCOPE --scale-set NAME [--runner-group GROUP]] [--autostart]
 
 Run it from the Mac whose browser approves the GitHub App, with the
 wizard's callback port forwarded:
 
-  ssh -t -L 8765:127.0.0.1:8765 agent@forge01 ghalet-vm-setup
+  ssh -t -L 8765:127.0.0.1:8765 agent@forge01 ghalet-vm-setup --scope ORG --scale-set NAME --runner-group GROUP
 
-  --name NAME        Lima instance name (default: ghalet)
-  --scope SCOPE      GitHub repository or organization (default: kidscannon/study)
-  --scale-set NAME   Scale set name and runs-on label (default: forge01-linux)
-  --autostart        Start the VM when the macOS user logs in
+  --name NAME          Lima instance name (default: ghalet)
+  --scope SCOPE        GitHub organization or OWNER/REPO to register with
+  --scale-set NAME     Scale set name and runs-on label
+  --runner-group NAME  Existing organization runner group (default: the default group)
+  --autostart          Start the VM when the macOS user logs in
+
+--scope and --scale-set are required until the guest has
+/etc/ghalet/config.yaml; after that, the configuration decides the targets.
 EOF
 }
 
 limactl=${GHALET_LIMACTL:-/opt/homebrew/bin/limactl}
 template=${GHALET_LIMA_TEMPLATE:-/etc/ghalet/lima.yaml}
 name=ghalet
-scope=kidscannon/study
-scale_set=forge01-linux
+scope=
+scale_set=
+runner_group=
 autostart=false
 config=/etc/ghalet/config.yaml
 
@@ -33,6 +38,7 @@ while [ $# -gt 0 ]; do
     --name) name=${2:?--name needs a value}; shift 2 ;;
     --scope) scope=${2:?--scope needs a value}; shift 2 ;;
     --scale-set) scale_set=${2:?--scale-set needs a value}; shift 2 ;;
+    --runner-group) runner_group=${2:?--runner-group needs a value}; shift 2 ;;
     --autostart) autostart=true; shift ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
@@ -61,8 +67,16 @@ esac
 if guest sudo test -e "$config"; then
   step "$config exists in $name; skipping GitHub App setup"
 else
+  if [ -z "$scope" ] || [ -z "$scale_set" ]; then
+    echo "ghalet-vm-setup: $name has no $config yet; pass --scope and --scale-set" >&2
+    exit 2
+  fi
+  setup=(--scope "$scope" --scale-set "$scale_set" --listen 127.0.0.1:8765)
+  if [ -n "$runner_group" ]; then
+    setup+=(--runner-group "$runner_group")
+  fi
   step "registering a GitHub App for $scope (open the printed URL in your browser)"
-  guest sudo ghalet systemd app setup --scope "$scope" --scale-set "$scale_set" --listen 127.0.0.1:8765
+  guest sudo ghalet systemd app setup "${setup[@]}"
 fi
 
 # Jobs must not run as the ghalet service user.
@@ -81,4 +95,4 @@ if [ "$autostart" = true ]; then
   "$limactl" autostart enable "$name"
 fi
 
-step "done; run a trusted workflow with runs-on: $scale_set to check a job"
+step "done; run a trusted workflow on this runner to check a job"
