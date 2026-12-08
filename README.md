@@ -93,6 +93,45 @@ For forge01 over SSH:
 The command runs on forge01. `-t` allows the remote sudo password prompt.
 Use an IP address or SSH alias if `forge01` does not resolve.
 
+## Sign in to agents on forge01
+
+Run these from remilis and open each printed URL in the remilis browser.
+Keep `-t`: the paste prompts need a terminal.
+
+### Coding agents
+
+| Agent | Command | After signing in |
+| ----- | ------- | ---------------- |
+| Claude Code | `ssh -t agent@forge01 claude`, then `/login` | Press `c` to copy the URL. Paste the code the browser shows at `Paste code here if prompted`. |
+| Codex | `ssh -t -L 1455:localhost:1455 agent@forge01 codex login` | The browser returns to forge01 through the tunnel; nothing to paste. If port 1455 is busy on forge01, use `codex login --device-auth`. |
+| pi | `ssh -t agent@forge01 ollama signin` | The default provider is Ollama cloud. For another provider, run `pi auth login <provider> --no-browser`. |
+
+For a long-lived Claude Code token, run `ssh -t agent@forge01 claude setup-token`.
+
+### MCP servers
+
+Claude Code and Codex each keep their own MCP sign-in, so sign in to `Figma_0` in both.
+Use `Figma_1` for the second Figma account.
+
+```sh
+	ssh -t agent@forge01 claude mcp login Figma_0
+	ssh -t agent@forge01 codex mcp login Figma_0 --no-browser
+```
+
+After signing in, the browser fails to load a `localhost` redirect.
+Copy the full URL from the address bar and paste it at the prompt.
+
+### Where credentials go
+
+| Credentials | Storage over SSH |
+| ----------- | ---------------- |
+| Claude Code login and MCP sign-ins | The login Keychain when writable; otherwise `~/.claude/.credentials.json` (mode `0600`). The Keychain is usually locked over SSH. |
+| Codex MCP sign-ins | Files under `~/.codex`; [home/agents/codex](home/agents/codex/default.nix) sets `mcp_oauth_credentials_store = "file"`. |
+
+On forge01, prefer the file fallback: a locked Keychain after a reboot without a GUI login blocks reads.
+To use the Keychain anyway, run `security unlock-keychain ~/Library/Keychains/login.keychain-db` in the same SSH session before signing in.
+Moving an existing Claude Code login into the Keychain requires `/logout`, which also removes its MCP sign-ins.
+
 ## Package updates
 
 ### Update workflow
