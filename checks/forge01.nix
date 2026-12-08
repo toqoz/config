@@ -29,10 +29,14 @@ let
   extraHome = lib.subtractLists
     (toolPaths remilisHome ++ paths forgeDeepseek ++ paths forgePnpm ++ paths forgeT3Code)
     (toolPaths forgeHome);
-  # forge01 runs tailscaled (for the Tailscale SSH server), so its CLI is
-  # the one permitted environment.systemPackages divergence.
+  # forge01 runs tailscaled (for the Tailscale SSH server) and the ghalet
+  # runner VM, so the tailscale CLI and ghalet-vm-setup are the permitted
+  # environment.systemPackages divergences.
+  byName = name: builtins.filter (package: (package.name or "") == name);
   extraSystem = lib.subtractLists
-    (paths remilis.environment.systemPackages ++ [ forge.services.tailscale.package.outPath ])
+    (paths remilis.environment.systemPackages
+      ++ [ forge.services.tailscale.package.outPath ]
+      ++ paths (byName "ghalet-vm-setup" forge.environment.systemPackages))
     (paths forge.environment.systemPackages);
   normalize = home: lib.replaceStrings [ home.home.homeDirectory ] [ "$HOME" ];
   sameText = path:

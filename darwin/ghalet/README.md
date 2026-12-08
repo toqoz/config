@@ -18,31 +18,30 @@
 ```sh
 git pull --ff-only
 nix run .#switch-forge01
-limactl validate /etc/ghalet/lima.yaml
-limactl start --tty=false --name=ghalet /etc/ghalet/lima.yaml
-limactl shell --workdir=/ ghalet
 ```
 
-**Ubuntuゲスト内**で次を実行する。手元のMacのブラウザを使う場合は、先に手元の別ターミナルで
-`ssh -N -L 8765:127.0.0.1:8765 agent@forge01` を開いておく。ゲストからforge01へはLimaがポートを転送する。
+**Appを承認するブラウザがあるMac**（remilisなど）から、コールバック用のポートを転送して
+`ghalet-vm-setup` を実行する。forge01の画面で操作する場合は `ssh` なしで実行する。
 
 ```sh
-sudo ghalet systemd app setup --scope kidscannon/study --scale-set forge01-linux --listen 127.0.0.1:8765
+ssh -t -L 8765:127.0.0.1:8765 agent@forge01 ghalet-vm-setup --autostart
 ```
 
-表示されたURLを開き、Appの作成と対象リポジトリへのインストールを承認する。
-ウィザードが秘密鍵をVM内で暗号化し、設定を作成する。`/etc/ghalet/config.yaml` の
-`runner.user` が `ghalet-runner` であることを確認して起動する。
+スクリプトは次を順に行い、済んでいる手順は飛ばす。途中で止まったら同じコマンドを再実行する。
 
-```sh
-sudo ghalet config validate --config /etc/ghalet/config.yaml
-sudo systemctl enable --now ghalet
-sudo ghalet status --fail-on-error --config /etc/ghalet/config.yaml
-```
+1. `/etc/ghalet/lima.yaml` を検証し、VM `ghalet` を作成または起動する。
+2. ゲストに `/etc/ghalet/config.yaml` がなければ、`ghalet systemd app setup` を
+   `--scope kidscannon/study --scale-set forge01-linux --listen 127.0.0.1:8765` で実行する。
+   表示されたURLをブラウザで開き、Appの作成と対象リポジトリへのインストールを承認する。
+   ウィザードが秘密鍵をVM内で暗号化し、設定を作成する。最後の確認には `y` で答える。
+3. `runner.user` が `ghalet-runner` であることを確かめ、`config validate`、
+   `systemctl enable --now ghalet`、`status --fail-on-error` を実行する。
+4. `--autostart` を付けた場合は、macOSログイン時にVMを起動するよう `limactl autostart enable` を実行する。
+
+対象やVM名は `--scope`、`--scale-set`、`--name` で変えられる。
 
 対象リポジトリで `runs-on: forge01-linux` の信頼済みworkflowを1件実行し、ジョブが引き受けられ、
-期待どおり完了することを確認する。macOSログイン時にVMを起動する場合は、
-ゲストを `exit` し、forge01で `limactl autostart enable ghalet` を実行する。
+期待どおり完了することを確認する。
 
 ## 2. 既存VMで更新する
 
@@ -96,7 +95,7 @@ ssh -T agent@forge01 '/opt/homebrew/bin/limactl shell --workdir=/ ghalet-next su
 ```
 
 5. **旧ゲスト**で前節の正常停止を確認し、`sudo systemctl disable ghalet` を実行する。旧VMが失われた場合は、旧インスタンスが再起動して同じscale setを使わないことを確認する。
-6. **新ゲスト**で初回と同じ設定検証、サービス起動、status確認、テストジョブを実行する。同じscale set名を引き継ぐため、既存workflowの `runs-on` はそのまま使える。
+6. **新ゲスト**で初回と同じ設定検証、サービス起動、status確認、テストジョブを実行する。設定があるためウィザードを飛ばす `ghalet-vm-setup --name ghalet-next` でもよい。同じscale set名を引き継ぐため、既存workflowの `runs-on` はそのまま使える。
 7. **切り替え確認後**、新VMで自動起動が必要ならforge01で `limactl autostart enable ghalet-next` を実行する。旧VMに設定していた自動起動は解除する。GitHubで旧鍵がほかのホストでも使われていないことを確認して失効させ、手元の転送用PEMを片づける。以後の運用コマンドでは稼働中のVM名を使う。
 
 新VMで失敗した場合は、旧鍵の失効前なら、新サービスを停止してから旧ゲストで
