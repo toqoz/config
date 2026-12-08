@@ -110,12 +110,14 @@ For a long-lived Claude Code token, run `ssh -t agent@forge01 claude setup-token
 
 ### MCP servers
 
-Claude Code and Codex each keep their own MCP sign-in, so sign in to `Figma_0` in both.
-Use `Figma_1` for the second Figma account.
+Claude Code and Codex each keep their own MCP sign-in, so sign in to both Figma servers in both agents.
+`Figma_0` and `Figma_1` are separate Figma accounts.
 
 ```sh
 	ssh -t agent@forge01 claude mcp login Figma_0
+	ssh -t agent@forge01 claude mcp login Figma_1
 	ssh -t agent@forge01 codex mcp login Figma_0 --no-browser
+	ssh -t agent@forge01 codex mcp login Figma_1 --no-browser
 ```
 
 After signing in, the browser fails to load a `localhost` redirect.
