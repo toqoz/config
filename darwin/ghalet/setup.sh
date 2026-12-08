@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # Create or start the ghalet Lima VM, register a GitHub App through
-# ghalet's setup wizard on first run, and start the runner service.
-# Steps that are already done are skipped, so the script can be rerun.
+# ghalet's setup wizard on first run, keep the runner tool cache in the
+# runner home, and start the runner service. Steps that are already
+# done are skipped, so the script can be rerun.
 set -euo pipefail
 
 usage() {
@@ -32,6 +33,30 @@ scale_set=
 runner_group=
 autostart=false
 config=/etc/ghalet/config.yaml
+tool_cache=/var/lib/ghalet-runner/toolcache
+
+# Set runner.env.RUNNER_TOOL_CACHE unless the configuration already sets
+# it. Ghalet removes each job's work directory, which holds the default
+# tool cache, so setup-node and setup-go would download again per job.
+# Writes in place to keep ghalet's ownership and mode; prints "changed".
+set_tool_cache='
+import sys, yaml
+path, key, value = sys.argv[1:4]
+with open(path) as f:
+    config = yaml.safe_load(f) or {}
+runner = config.get("runner") or {}
+env = runner.get("env") or {}
+if key in env:
+    sys.exit(0)
+env[key] = value
+runner["env"] = env
+config["runner"] = runner
+with open(path, "r+") as f:
+    f.seek(0)
+    f.truncate()
+    yaml.safe_dump(config, f, sort_keys=False)
+print("changed")
+'
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -85,8 +110,14 @@ if ! guest sudo grep -Eq '^[[:space:]]+user:[[:space:]]*ghalet-runner[[:space:]]
   exit 1
 fi
 
+changed=$(guest sudo python3 -c "$set_tool_cache" "$config" RUNNER_TOOL_CACHE "$tool_cache")
+
 step "starting the ghalet service"
 guest sudo ghalet config validate --config "$config"
+if [ -n "$changed" ] && guest systemctl is-active --quiet ghalet; then
+  step "applying RUNNER_TOOL_CACHE to the running service"
+  guest sudo systemctl reload ghalet
+fi
 guest sudo systemctl enable --now ghalet
 guest sudo ghalet status --fail-on-error --config "$config"
 

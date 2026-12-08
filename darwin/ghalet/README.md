@@ -33,23 +33,21 @@ ghaletはrunner groupを作らないため、先に用意しておく。
 ssh -t -L 8765:127.0.0.1:8765 agent@forge01 ghalet-vm-setup --scope ORG --scale-set forge01-linux --runner-group forge01 --autostart
 ```
 
-スクリプトは次を順に行い、済んでいる手順は飛ばす。途中で止まったら同じコマンドを再実行する。
-
-1. `/etc/ghalet/lima.yaml` を検証し、VM `ghalet` を作成または起動する。
-2. ゲストに `/etc/ghalet/config.yaml` がなければ、渡した `--scope`、`--scale-set`、
-   `--runner-group` で `ghalet systemd app setup --listen 127.0.0.1:8765` を実行する。
-   表示されたURLをブラウザで開き、Appの作成とorganizationへのインストールを承認する。
-   organization単位のrunnerは、インストール時に選ぶリポジトリではなくrunner groupで利用範囲が決まる。
-   ウィザードが秘密鍵をVM内で暗号化し、設定を作成する。最後の確認には `y` で答える。
-3. `runner.user` が `ghalet-runner` であることを確かめ、`config validate`、
-   `systemctl enable --now ghalet`、`status --fail-on-error` を実行する。
-4. `--autostart` を付けた場合は、macOSログイン時にVMを起動するよう `limactl autostart enable` を実行する。
-
-`--scope` と `--scale-set` は設定ができるまで必須で、設定ができた後は設定ファイルが対象を決める。
-VM名は `--name` で変えられる。
+表示されたURLをブラウザで開き、Appの作成とorganizationへのインストールを承認して、最後の確認に `y` で答える。
+途中で止まったら同じ引数で再実行する。引数を変えると別のAppが作られる。設定ができた後の再実行では
+`--scope`、`--scale-set`、`--runner-group` は不要。`--autostart` はmacOSログイン時にVMを起動する。
 
 runner groupで選んだリポジトリで `runs-on: forge01-linux` の信頼済みworkflowを1件実行し、
 ジョブが引き受けられ、期待どおり完了することを確認する。
+
+### ツールキャッシュ
+
+`ghalet-vm-setup` は設定の `runner.env` に `RUNNER_TOOL_CACHE: /var/lib/ghalet-runner/toolcache` を加え、
+`actions/setup-node` や `actions/setup-go` で入れたNodeやGoを次のジョブでも使えるようにする。
+セットアップ済みのVMでも、`ghalet-vm-setup` を再実行すれば加わる。すでに値があれば変えない。
+
+ツールキャッシュはrunner groupで許可したリポジトリのジョブ間で共有され、古いバージョンは自動では消えない。
+容量が増えたらゲストで `/var/lib/ghalet-runner/toolcache` の中を消す。
 
 ### 使えるリポジトリを変える
 
@@ -95,6 +93,8 @@ sudo journalctl -u ghalet -n 50 --no-pager
 ```yaml
 runner:
   user: ghalet-runner
+  env:
+    RUNNER_TOOL_CACHE: /var/lib/ghalet-runner/toolcache
 targets:
   - scope: ORG
     runnerGroup: forge01
@@ -122,7 +122,7 @@ ssh -T agent@forge01 '/opt/homebrew/bin/limactl shell --workdir=/ ghalet-next su
 |---|---|
 | GitHub Appの秘密鍵 | サービス専用の暗号化credentialとして保存。復号鍵もゲスト内にある。新VMには新しいApp鍵を登録するため、旧VMの復号鍵は不要。 |
 | checkout・ビルド作業ディレクトリ | 正常終了したジョブごとにghaletが削除する。必要な成果物はworkflowからアップロードする。 |
-| runnerユーザーの依存キャッシュ | `/var/lib/ghalet-runner` 配下は同じVMのジョブ間で共有される。新VMは空から始まる。この構成には定期削除や容量上限の設定はない。 |
+| runnerユーザーの依存キャッシュ・ツールキャッシュ | `/var/lib/ghalet-runner` 配下は同じVMのジョブ間で共有される。新VMは空から始まる。この構成には定期削除や容量上限の設定はない。 |
 | runner本体のキャッシュ | `/var/cache/ghalet/runners` に保存。新VMで再取得される。 |
 | `actions/cache` | GitHub側に保存され、同じリポジトリ・対象ブランチ・キーなどの復元条件が合えば新VMでも使える。 |
 
