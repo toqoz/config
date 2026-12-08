@@ -1,8 +1,11 @@
 minimumLimaVersion: 2.0.0
 vmType: vz
 arch: aarch64
-cpus: 2
-memory: 4GiB
+# Size of a new VM; ghalet-vm-resize changes an existing one. The host
+# keeps memory the VM has used until it stops, so leave forge01 room for
+# coding agents.
+cpus: 6
+memory: 8GiB
 disk: 40GiB
 images:
   - location: https://cloud-images.ubuntu.com/releases/resolute/release-20260927/ubuntu-26.04-server-cloudimg-arm64.img

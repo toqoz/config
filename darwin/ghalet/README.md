@@ -34,7 +34,8 @@ runnerはorganization単位で登録し、使えるリポジトリはGitHubのru
    表示されたURLをブラウザで開き、Appの作成とorganizationへのインストールを承認して、最後の確認に `y` で答える。
    途中で止まったら同じ引数で再実行する。引数を変えると別のAppが作られる。設定ができた後の再実行では
    `--scope`、`--scale-set`、`--runner-group` は不要。`--autostart` はmacOSログイン時にVMを起動する。
-4. runner groupで選んだリポジトリで `runs-on: forge01-linux` の信頼済みworkflowを1件実行し、
+4. **remilis**から `ssh agent@forge01 ghalet-vm-resize --max-runners 4` を実行し、並列数を設定する（[並列数とVMのリソース](#並列数とvmのリソース)）。
+5. runner groupで選んだリポジトリで `runs-on: forge01-linux` の信頼済みworkflowを1件実行し、
    ジョブが引き受けられ、期待どおり完了することを確認する。
 
 ### ツールキャッシュ
@@ -45,6 +46,25 @@ runnerはorganization単位で登録し、使えるリポジトリはGitHubのru
 
 ツールキャッシュはrunner groupで許可したリポジトリのジョブ間で共有され、古いバージョンは自動では消えない。
 容量が増えたらゲストで `/var/lib/ghalet-runner/toolcache` の中を消す。
+
+### 並列数とVMのリソース
+
+**remilis**から `ghalet-vm-resize` で、同時に動かすジョブ数とVMのCPU・メモリを変える。渡した値だけを変え、
+引数なしなら現在の値を表示する。新しいVMは `lima.yaml` の `cpus` と `memory`（6 CPU、8GiB）で作られる。
+
+```sh
+ssh agent@forge01 ghalet-vm-resize                                    # 現在の値を表示
+ssh agent@forge01 ghalet-vm-resize --cpus 6 --memory 8 --max-runners 4
+```
+
+`--max-runners` はゲストの `capacity.maxRunners` と各targetの `scaling.maxRunners` を同じ値にする。ghaletの既定はどちらも2で、
+targetは自分の上限を超えて動かない。値が変わると稼働中のサービスに `reload` で反映され、全targetのdrainを待つ。
+`--cpus` と `--memory` が今のVMと違えば、ゲストのghaletを正常停止してからVMを止め、`limactl edit` で変えて起動し直す。
+正常停止に失敗したらVMは止めない。作り直したVMでは `--name` でVM名を渡す。
+
+CPUはジョブが動くときだけホストを使うが、メモリは一度使うとVMを止めるまでホストに返らない。
+forge01（10コア、16GB）ではコーディングエージェントも動かすため、VMのメモリは8GiBまでにする。
+並列数を上げるときは、混んでいる時間にゲストの `free -m` とホストの `memory_pressure` を見て決める。
 
 ### 使えるリポジトリを変える
 
@@ -107,7 +127,7 @@ ssh -T agent@forge01 '/opt/homebrew/bin/limactl shell --workdir=/ ghalet-next su
 ```
 
 5. **旧ゲスト**で前節の正常停止を確認し、`sudo systemctl disable ghalet` を実行する。旧VMが失われた場合は、旧インスタンスが再起動して同じscale setを使わないことを確認する。
-6. **新ゲスト**で初回と同じ設定検証、サービス起動、status確認、テストジョブを実行する。設定があるためウィザードを飛ばす `ghalet-vm-setup --name ghalet-next` でもよい。同じscale set名を引き継ぐため、既存workflowの `runs-on` はそのまま使える。
+6. **新ゲスト**で初回と同じ設定検証、サービス起動、status確認、テストジョブを実行する。設定があるためウィザードを飛ばす `ghalet-vm-setup --name ghalet-next` でもよい。続けて**remilis**から `ssh agent@forge01 ghalet-vm-resize --name ghalet-next --max-runners N` で旧VMと同じ並列数を設定する。同じscale set名を引き継ぐため、既存workflowの `runs-on` はそのまま使える。
 7. **切り替え確認後**、新VMで自動起動が必要ならforge01で `limactl autostart enable ghalet-next` を実行する。旧VMに設定していた自動起動は解除する。GitHubで旧鍵がほかのホストでも使われていないことを確認して失効させ、手元の転送用PEMを片づける。以後の運用コマンドでは稼働中のVM名を使う。
 
 新VMで失敗した場合は、旧鍵の失効前なら、新サービスを停止してから旧ゲストで
