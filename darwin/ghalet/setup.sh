@@ -34,12 +34,14 @@ runner_group=
 autostart=false
 config=/etc/ghalet/config.yaml
 tool_cache=/var/lib/ghalet-runner/toolcache
+hook_source=${GHALET_JOB_STARTED_HOOK:-/etc/ghalet/job-started.sh}
+hook=/usr/local/libexec/ghalet/job-started.sh
 
 # Set runner.env.RUNNER_TOOL_CACHE unless the configuration already sets
 # it. Ghalet removes each job's work directory, which holds the default
 # tool cache, so setup-node and setup-go would download again per job.
 # Writes in place to keep ghalet's ownership and mode; prints "changed".
-set_tool_cache='
+set_runner_env='
 import sys, yaml
 path, key, value = sys.argv[1:4]
 with open(path) as f:
@@ -47,6 +49,8 @@ with open(path) as f:
 runner = config.get("runner") or {}
 env = runner.get("env") or {}
 if key in env:
+    if key == "ACTIONS_RUNNER_HOOK_JOB_STARTED" and env[key] != value:
+        sys.exit("ghalet-vm-setup: an existing job-started hook must be integrated explicitly")
     sys.exit(0)
 env[key] = value
 runner["env"] = env
@@ -110,12 +114,18 @@ if ! guest sudo grep -Eq '^[[:space:]]+user:[[:space:]]*ghalet-runner[[:space:]]
   exit 1
 fi
 
-changed=$(guest sudo python3 -c "$set_tool_cache" "$config" RUNNER_TOOL_CACHE "$tool_cache")
+changed=$(guest sudo python3 -c "$set_runner_env" "$config" RUNNER_TOOL_CACHE "$tool_cache")
+hook_changed=$(guest sudo python3 -c "$set_runner_env" "$config" ACTIONS_RUNNER_HOOK_JOB_STARTED "$hook")
+if [ -n "$hook_changed" ]; then changed=changed; fi
+step "installing the per-job temporary-directory hook"
+guest sudo install -D -o root -g root -m 0755 /dev/stdin "$hook" < "$hook_source"
+guest sudo -u ghalet-runner test -r "$hook"
+guest sudo -u ghalet-runner test -x "$hook"
 
 step "starting the ghalet service"
 guest sudo ghalet config validate --config "$config"
 if [ -n "$changed" ] && guest systemctl is-active --quiet ghalet; then
-  step "applying RUNNER_TOOL_CACHE to the running service"
+  step "applying runner environment to the running service"
   guest sudo systemctl reload ghalet
 fi
 guest sudo systemctl enable --now ghalet
