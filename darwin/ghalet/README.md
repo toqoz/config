@@ -47,6 +47,29 @@ runnerはorganization単位で登録し、使えるリポジトリはGitHubのru
 ツールキャッシュはrunner groupで許可したリポジトリのジョブ間で共有され、古いバージョンは自動では消えない。
 容量が増えたらゲストで `/var/lib/ghalet-runner/toolcache` の中を消す。
 
+### ジョブごとの一時領域
+
+`ghalet-vm-setup` は `runner.env.ACTIONS_RUNNER_HOOK_JOB_STARTED` を
+`/usr/local/libexec/ghalet/job-started.sh` に設定し、管理者所有のスクリプトをゲストへ導入する。
+`/etc/ghalet` はサービス専用のため、ジョブ用ユーザーが読める別の場所に置く。
+開始フックはジョブごとの `RUNNER_TEMP` を使い、`GITHUB_ENV` に次の値を書く。
+
+- `TMPDIR=$RUNNER_TEMP/tmp`
+- `NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache`
+
+値はジョブ開始時に展開する。静的な `.env` に `$RUNNER_TEMP` を書く方式ではない。
+一時領域はゲストのルートディスク上のジョブ領域に作成され、runner の後片付けと
+ジョブ領域の削除の対象になる。共有の `/tmp` tmpfs にキャッシュを蓄積させない。
+別の開始フックが設定されている場合、上書きせずセットアップを止める。
+
+既存 VM に導入する際は、設定と既存フックをバックアップし、管理元の
+`job-started.sh` を反映して `ghalet-vm-setup` を再実行する。
+環境変数の変更は `systemctl reload ghalet` で次のジョブから適用する。
+ジョブ実行中にランナーや VM を再起動する必要はない。
+
+検証ジョブでは 2 つの値が `RUNNER_TEMP` 配下であること、ファイルシステムが
+`/tmp` と異なること、ジョブ終了後にその一時領域が残らないことを確認する。
+
 ### Playwright
 
 テンプレートの2つ目のprovisionが、PlaywrightのChromiumが使うライブラリと `fonts-noto-cjk` を入れる。
