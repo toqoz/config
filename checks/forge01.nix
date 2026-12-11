@@ -251,7 +251,7 @@ assert lib.assertMsg (
   forgeHome.android-sdk.enable
   && forgeHome.android-sdk.finalPackage.outPath == remilisHome.android-sdk.finalPackage.outPath
   && normalize forgeHome forgeHome.android-sdk.path == normalize remilisHome remilisHome.android-sdk.path
-  && lib.all sameVariable [ "ANDROID_HOME" "ANDROID_SDK_ROOT" ]
+  && lib.all sameVariable [ "ANDROID_HOME" "ANDROID_SDK_ROOT" "ANDROID_NDK_HOME" ]
 ) "forge01 must share the Android SDK, emulator, system image, and paths with remilis";
 assert lib.assertMsg (
   forge.launchd.user.agents.orbstack-headless == remilis.launchd.user.agents.orbstack-headless

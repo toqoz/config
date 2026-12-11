@@ -1,8 +1,16 @@
-{ ... }:
+{ config, lib, pkgs, ... }:
+let
+  # AGP 9.5's default NDK. AGP uses it to strip packaged native libs, and
+  # cargo-ndk needs r27+ for Rust cross-builds.
+  ndkVersion = "28.2.13676358";
+in
 {
   my.unfreePackages = [
     "android-cli"
   ];
+
+  # Cross-builds Rust crates against the SDK's NDK (cargo comes from rustup).
+  home.packages = [ pkgs.cargo-ndk ];
 
   # Android SDK + emulator via tadfisher/android-nixpkgs.
   # SDK is materialized at `~/.local/share/android` (the module default) and
@@ -14,8 +22,12 @@
       platform-tools
       build-tools-36-0-0
       platforms-android-36
+      platforms-android-37-1
+      sdk."ndk-${lib.replaceStrings [ "." ] [ "-" ] ndkVersion}"
       emulator
       system-images-android-36-google-apis-playstore-arm64-v8a
     ];
   };
+
+  home.sessionVariables.ANDROID_NDK_HOME = "${config.android-sdk.path}/ndk/${ndkVersion}";
 }

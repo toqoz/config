@@ -67,6 +67,7 @@ Select Xcode, accept its license, download the iOS platform, then run the same `
 	xcodebuild -downloadPlatform iOS
 ```
 
+On either host, open a new terminal after activation so new session variables such as `JAVA_HOME` and `ANDROID_NDK_HOME` take effect.
 Log into services separately on each Mac. Do not copy tokens, SSH private keys, or Keychain data.
 
 ### Build ras01
