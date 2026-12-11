@@ -17,6 +17,7 @@
     ./scripts.nix
     ./starship
     ./tailscale.nix
+    ./tart.nix
     ./ssh.nix
     ./tmux
     ./unfree.nix
