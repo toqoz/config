@@ -67,6 +67,8 @@
     git-wt
     openssh
     wget
+    # Rust toolchain manager; projects pin versions via rust-toolchain.toml.
+    rustup
     llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex
   ];
 }
