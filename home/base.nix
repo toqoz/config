@@ -11,6 +11,7 @@
     ./gh.nix
     ./git.nix
     ./git-identities.nix
+    ./java.nix
     ./pi
     ./repo.nix
     ./scripts.nix
