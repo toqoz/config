@@ -6,6 +6,7 @@
   ./apps/ollama.nix
   ./apps/orbstack.nix
   ./apps/slack.nix
+  ./apps/xcode.nix
   ./homebrew.nix
   ./nix.nix
   ./unfree.nix

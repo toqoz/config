@@ -46,6 +46,7 @@ Clone only if this checkout does not already exist. Keep it at this path because
 Back up existing Git, shell, Codex, and skill configuration before the first activation.
 Activation synchronizes skill directories and replaces Codex settings while preserving its `projects` table.
 **Homebrew activation uninstalls formulae and casks not selected by this host.**
+Sign in to the App Store on each Mac before activating: activation installs Xcode with `mas`, and the first download takes a while.
 
 Run the command for this Mac from the integrated `main` checkout, not a worktree:
 
@@ -55,6 +56,17 @@ Run the command for this Mac from the integrated `main` checkout, not a worktree
 | forge01 | `nix run .#build-forge01` | `nix run .#switch-forge01` |
 
 After the first activation, run `asdf install` to install the configured runtimes.
+
+The activation that first installs Xcode stops with `You have not agreed to the Xcode license`:
+Homebrew commands later in the same activation refuse to run until the license is accepted.
+Select Xcode, accept its license, download the iOS platform, then run the same `switch-<host>` command again:
+
+```sh
+	sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+	sudo xcodebuild -license accept
+	xcodebuild -downloadPlatform iOS
+```
+
 Log into services separately on each Mac. Do not copy tokens, SSH private keys, or Keychain data.
 
 ### Build ras01
