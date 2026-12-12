@@ -7,6 +7,7 @@
     imports = builtins.sort (a: b: toString a < toString b) ((import ../../darwin/base.nix) ++ [
       ../../darwin/apps/rpi-imager.nix
       ../../darwin/ghalet
+      ../../darwin/spotlight.nix
       ../../darwin/tailscaled.nix
     ]);
 
