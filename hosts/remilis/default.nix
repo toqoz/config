@@ -27,6 +27,7 @@
       ../../darwin/apps/zed.nix
       ../../darwin/agent-instructions.nix
       ../../darwin/fonts.nix
+      ../../darwin/spotlight.nix
       ../../darwin/system.nix
     ]);
 
