@@ -1,4 +1,17 @@
-{ ... }:
+{ config, lib, pkgs, ... }:
+let
+  user = config.system.primaryUser;
+  home = config.users.users.${user}.home;
+
+  # Folders kept out of the Spotlight index (System Settings > Spotlight >
+  # Search Privacy). Dot-directories such as ~/.claude are not indexed anyway.
+  # Additive: entries added in System Settings are kept.
+  exclusions = [
+    "${home}/src"
+  ];
+
+  volumeConfig = "/System/Volumes/Data/.Spotlight-V100/VolumeConfiguration.plist";
+in
 {
   system.defaults.CustomUserPreferences = {
     # Use Spotlight as an app launcher only. Despite its name,
@@ -42,4 +55,23 @@
       "Search Queries Data Sharing Status" = 2;
     };
   };
+
+  # The plist is TCC-protected: this needs Full Disk Access for the terminal
+  # that runs `switch`. mds re-reads the exclusions when it restarts.
+  system.activationScripts.postActivation.text = lib.mkAfter ''
+    spotlight_rc=0
+    ${pkgs.bash}/bin/bash ${../scripts/spotlight-exclusions.sh} \
+      ${lib.escapeShellArg volumeConfig} \
+      ${lib.escapeShellArgs exclusions} || spotlight_rc=$?
+    case "$spotlight_rc" in
+      0)
+        echo "Spotlight exclusions updated; restarting mds..." >&2
+        /usr/bin/killall mds || true
+        ;;
+      3) ;;
+      *)
+        echo "Warning: Spotlight exclusions were not applied (Full Disk Access for this terminal?)." >&2
+        ;;
+    esac
+  '';
 }
