@@ -9,5 +9,6 @@
   ./apps/xcode.nix
   ./homebrew.nix
   ./nix.nix
+  ./softnet.nix
   ./unfree.nix
 ]
