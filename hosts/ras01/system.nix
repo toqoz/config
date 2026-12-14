@@ -34,6 +34,8 @@
   };
   services.openssh.enable = false;
 
+  hardware.bluetooth.enable = true;
+
   systemd.services.tailscale-serve-published = {
     description = "Serve published objects on the tailnet";
     wantedBy = [ "multi-user.target" ];
