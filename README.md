@@ -106,6 +106,17 @@ For forge01 over SSH:
 The command runs on forge01. `-t` allows the remote sudo password prompt.
 Use an IP address or SSH alias if `forge01` does not resolve.
 
+## Clean up
+
+On a Mac, free disk space in the Nix store:
+
+```sh
+	nix run .#gc
+```
+
+This command uses sudo. It keeps the latest 3 system generations for
+rollback, deletes older ones, collects garbage, and optimises the store.
+
 ## Sign in to agents on forge01
 
 Run these from remilis and open each printed URL in the remilis browser.

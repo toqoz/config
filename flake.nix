@@ -103,8 +103,10 @@
         name = "nix-gc";
         text = ''
           set -euo pipefail
-          echo "Collecting garbage older than 30 days..."
-          nix-collect-garbage --delete-older-than 30d
+          echo "Deleting system generations except the latest 3..."
+          sudo nix-env --delete-generations +3 -p /nix/var/nix/profiles/system
+          echo "Collecting garbage..."
+          sudo nix-collect-garbage
           echo "Optimising nix store..."
           nix store optimise
         '';
