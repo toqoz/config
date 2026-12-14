@@ -2,7 +2,7 @@
 { lib, ... }:
 let
   buckets = [ "handoff" "published" ];
-  hosts = [ "remilis" "forge01" "ras01" "grokbot" ];
+  hosts = [ "remilis" "forge01" "ras01" "grokbot" "muse" ];
   readAll = {
     inherit buckets;
     actions = [ "s3:ListAllMyBuckets" "s3:ListBucket" "s3:GetObject" "s3:ListBucketMultipartUploads" ];
