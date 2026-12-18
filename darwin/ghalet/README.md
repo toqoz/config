@@ -84,6 +84,32 @@ Chromiumが共有ライブラリの不足で起動しないときは、パッケ
 ssh agent@forge01 'limactl template yq /etc/ghalet/lima.yaml ".provision[1].script" | limactl shell --workdir=/ ghalet sudo sh -s'
 ```
 
+### Rust
+
+テンプレートの3つ目のprovisionが、`build-essential` と rustup 1.29.4 を入れる。
+rustupはゲストの `/var/lib/ghalet-runner` に `ghalet-runner` ユーザーとして導入し、
+`rustup`、`cargo`、`rustc` などのproxyを `/usr/local/bin` にリンクする。
+ランナーの既定PATHは `/usr/local/bin` を含み、HOMEはアカウントの
+`/var/lib/ghalet-runner` になるため、`runner.env` の追加設定は要らない。
+
+既定のtoolchainは `stable`。リポジトリに `rust-toolchain.toml` があれば、
+各ジョブの `cargo` や `rustc` はファイルが指定するchannelとcomponentsに従い、
+未導入のtoolchainはrustupが自動で導入する。toolchainは
+`/var/lib/ghalet-runner/.rustup`、cargoのキャッシュは
+`/var/lib/ghalet-runner/.cargo` に残り、同じVMのジョブ間で再利用される。
+容量が増えたらゲストで不要なtoolchainを `rustup toolchain uninstall` で消すか、VMを作り直す。
+
+作成済みVMには、テンプレートを適用した後に**remilis**から次を実行する。VMの再起動やghaletのreloadは不要で、実行中のジョブはそのまま続く。
+
+```sh
+ssh agent@forge01 'limactl template yq /etc/ghalet/lima.yaml ".provision[2].script" | limactl shell --workdir=/ ghalet sudo sh -s'
+```
+
+検証ジョブで `cargo --version`、`rustc --version`、`rustup --version` が通ることを確認する。
+`rust-toolchain.toml` でバージョンを指定したリポジトリのジョブを2回実行し、
+初回にそのtoolchainが導入され、2回目は再取得されずに同じものが使われることを
+`rustup toolchain list` などで確認する。
+
 ### 並列数とVMのリソース
 
 **remilis**から `ghalet-vm-resize` で、同時に動かすジョブ数とVMのCPU・メモリを変える。渡した値だけを変え、
@@ -177,6 +203,7 @@ ssh -T agent@forge01 '/opt/homebrew/bin/limactl shell --workdir=/ ghalet-next su
 | GitHub Appの秘密鍵 | サービス専用の暗号化credentialとして保存。復号鍵もゲスト内にある。新VMには新しいApp鍵を登録するため、旧VMの復号鍵は不要。 |
 | checkout・ビルド作業ディレクトリ | 正常終了したジョブごとにghaletが削除する。必要な成果物はworkflowからアップロードする。 |
 | runnerユーザーの依存キャッシュ・ツールキャッシュ | `/var/lib/ghalet-runner` 配下は同じVMのジョブ間で共有される。新VMは空から始まる。この構成には定期削除や容量上限の設定はない。 |
+| Rustのtoolchainとcargoキャッシュ | `/var/lib/ghalet-runner/.rustup` と `.cargo` に残り、同じVMのジョブ間で共有される。新VMは空から始まる。 |
 | runner本体のキャッシュ | `/var/cache/ghalet/runners` に保存。新VMで再取得される。 |
 | `actions/cache` | GitHub側に保存され、同じリポジトリ・対象ブランチ・キーなどの復元条件が合えば新VMでも使える。 |
 
