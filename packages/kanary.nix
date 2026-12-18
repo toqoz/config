@@ -2,11 +2,11 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "kanary";
-  version = "4.3.1";
+  version = "5.0.1";
 
   src = fetchurl {
     url = "https://distro.kanary.to/releases/Kanary-${version}.zip";
-    hash = "sha256-HNj3+TSBIypcuLUB6xMpade+puRxpsB+2zYj5CaZQYY=";
+    hash = "sha256-6tsjANMIn9DEqxXlEki5lok2BxuScVeo6JmpzhgNiSE=";
   };
 
   nativeBuildInputs = [ unzip ];
