@@ -90,6 +90,13 @@ in
         path = pkgs.ketch.src;
         subdir = "skills";
       };
+      # Only remilis installs the binary (home/packages.nix); the skill stays
+      # in the shared catalog and points to the install docs when the CLI
+      # is missing.
+      syno = {
+        path = (pkgs.callPackage ../../../packages/syno.nix { }).src;
+        subdir = "skills";
+      };
       googlechrome-modern-web-guidance = {
         path = "${modern-web-guidance}/lib/modern-web-guidance";
         subdir = "skills";
@@ -102,6 +109,7 @@ in
         "t3-pstack"
         "vercel"
         "ketch"
+        "syno"
       ];
       explicit = lib.genAttrs [ "vgw-publish" "vgw-handoff" ] (name: {
         from = "local";
