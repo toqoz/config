@@ -15,6 +15,11 @@ let
 
       features.multi_agent = true;
 
+      # Codex's "Approve for me" mode: escalated commands go to the
+      # automatic reviewer (guardian) instead of prompting, inside the
+      # workspace-write sandbox.
+      approvals_reviewer = "auto_review";
+
       sandbox_workspace_write.network_access = true;
 
       hooks = lib.genAttrs [ "UserPromptSubmit" "PostModelRequest" "Stop" "PreToolUse" ] (
