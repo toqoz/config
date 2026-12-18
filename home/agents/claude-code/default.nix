@@ -90,8 +90,13 @@ in
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "0";
       };
 
+      # Start every session in auto mode: a classifier reviews tool calls
+      # instead of prompting, and only risky actions are blocked. Plan mode
+      # and manual modes stay available through Shift+Tab. `auto` is only
+      # honored from user or managed settings, never from project settings,
+      # so it has to be set here.
       permissions = agentPolicy.claudePermissions // {
-        defaultMode = "plan";
+        defaultMode = "auto";
       };
     };
   };
