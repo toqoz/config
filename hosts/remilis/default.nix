@@ -6,6 +6,7 @@
     # Preserve Homebrew declaration order when combining shared and host apps.
     imports = builtins.sort (a: b: toString a < toString b) ((import ../../darwin/base.nix) ++ [
       ../../darwin/apps/aqua-voice.nix
+      ../../darwin/apps/blender.nix
       ../../darwin/apps/capcut.nix
       ../../darwin/apps/claude-desktop.nix
       ../../darwin/apps/figma.nix
