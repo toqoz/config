@@ -20,11 +20,13 @@ in
     packages = sdk: with sdk; [
       cmdline-tools-latest
       platform-tools
+      build-tools-35-0-0
       build-tools-36-0-0
       platforms-android-36
       platforms-android-37-1
       sdk."ndk-${lib.replaceStrings [ "." ] [ "-" ] ndkVersion}"
       emulator
+      system-images-android-35-default-arm64-v8a
       system-images-android-36-google-apis-playstore-arm64-v8a
     ];
   };
