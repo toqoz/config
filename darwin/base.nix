@@ -5,6 +5,7 @@
   ./apps/chrome.nix
   ./apps/ollama.nix
   ./apps/orbstack.nix
+  ./apps/rex.nix
   ./apps/slack.nix
   ./apps/xcode.nix
   ./homebrew.nix

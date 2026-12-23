@@ -233,7 +233,7 @@ Casks with `auto_updates true` use their app updater and are skipped by Brew.
 | Update path | Packages |
 | ----------- | -------- |
 | Brew on switch | `portless` (formula), `capcut`, `macskk` |
-| App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `stablyai/orca/orca`, `zed` |
+| App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `rex-app`, `stablyai/orca/orca`, `zed` |
 
 Cask policies checked on 2026-11-08. Definitions live in `darwin/apps/`.
 To force an update when an app updater falls behind:
