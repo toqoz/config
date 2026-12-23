@@ -9,4 +9,10 @@
   # SSH (darwin/tailscaled.nix) rather than Rex's pairing or built-in
   # Tailscale, both of which stay off by default.
   homebrew.casks = [ "rex-app" ];
+
+  system.defaults.CustomUserPreferences."com.superlogical.rex" = {
+    # Vertical tabs live in the sidebar, so the sidebar's side sets theirs.
+    "Workspace.tabStyle" = "vertical";
+    "Workspace.sidebarPosition" = "left";
+  };
 }
