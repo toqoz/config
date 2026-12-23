@@ -1,15 +1,12 @@
 { lib, osConfig, ... }:
 {
-  # Which Tailscale CLI talks to this host's client. The darwin side picks
-  # the client (darwin/apps/tailscale.nix or darwin/tailscaled.nix); home
-  # services follow that choice instead of hard-coding the GUI app path.
+  # The Tailscale CLI that talks to this host's client. Every darwin host
+  # runs tailscaled (darwin/tailscaled.nix); home services take the CLI from
+  # here instead of hard-coding a path.
   options.my.tailscale.cli = lib.mkOption {
     type = lib.types.str;
     readOnly = true;
-    default =
-      if osConfig.services.tailscale.enable
-      then lib.getExe osConfig.services.tailscale.package
-      else "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
+    default = lib.getExe osConfig.services.tailscale.package;
     description = "Absolute path of the Tailscale CLI for this host's client.";
   };
 }

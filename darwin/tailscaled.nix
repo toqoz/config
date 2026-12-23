@@ -6,8 +6,8 @@ in
 {
   # The open-source tailscaled daemon instead of the Tailscale.app GUI.
   # Only this variant can run the Tailscale SSH server on macOS; the
-  # standalone and App Store apps cannot. Do not combine this module with
-  # darwin/apps/tailscale.nix: two clients on one host fight over the tunnel.
+  # standalone and App Store apps cannot. Do not install the Tailscale.app
+  # cask alongside it: two clients on one host fight over the tunnel.
   services.tailscale.enable = true;
 
   # Tailscale.app's "Install CLI" leaves a /usr/local/bin/tailscale shim that

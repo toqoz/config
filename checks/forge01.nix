@@ -29,13 +29,11 @@ let
   extraHome = lib.subtractLists
     (toolPaths remilisHome ++ paths forgeDeepseek ++ paths forgePnpm ++ paths forgeT3Code)
     (toolPaths forgeHome);
-  # forge01 runs tailscaled (for the Tailscale SSH server) and the ghalet
-  # runner VM, so the tailscale CLI and the ghalet VM commands are the
+  # forge01 runs the ghalet runner VM, so the ghalet VM commands are the
   # permitted environment.systemPackages divergences.
   byName = name: builtins.filter (package: (package.name or "") == name);
   extraSystem = lib.subtractLists
     (paths remilis.environment.systemPackages
-      ++ [ forge.services.tailscale.package.outPath ]
       ++ paths (byName "ghalet-vm-setup" forge.environment.systemPackages)
       ++ paths (byName "ghalet-vm-resize" forge.environment.systemPackages))
     (paths forge.environment.systemPackages);
@@ -232,21 +230,24 @@ assert lib.assertMsg (
   && forge.my.apps."1password" == remilis.my.apps."1password"
 ) "forge01 must share 1Password desktop and CLI with remilis";
 assert lib.assertMsg (
-  lib.elem "tailscale-app" (map (cask: cask.name) remilis.homebrew.casks)
-  && remilis.my.apps ? tailscale
-  && !remilis.services.tailscale.enable
-  && remilisHome.my.tailscale.cli == "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
-) "remilis must use the Tailscale app without the Nix daemon";
-assert lib.assertMsg (
-  forge.services.tailscale.enable
-  && !(lib.elem "tailscale-app" (map (cask: cask.name) forge.homebrew.casks))
-  && !(forge.my.apps ? tailscale)
-  && forgeHome.my.tailscale.cli == lib.getExe forge.services.tailscale.package
-  && lib.hasInfix
-    (builtins.unsafeDiscardStringContext
-      "${lib.getExe forge.services.tailscale.package} set --ssh --operator=agent")
-    forge.system.activationScripts.postActivation.text
-) "forge01 must run tailscaled instead of the Tailscale app and enable Tailscale SSH on switch";
+  lib.all (host:
+    let
+      system = host.system;
+      home = host.home;
+    in
+    system.services.tailscale.enable
+    && !(lib.elem "tailscale-app" (map (cask: cask.name) system.homebrew.casks))
+    && !(system.my.apps ? tailscale)
+    && home.my.tailscale.cli == lib.getExe system.services.tailscale.package
+    && lib.hasInfix
+      (builtins.unsafeDiscardStringContext
+        "${lib.getExe system.services.tailscale.package} set --ssh --operator=${system.system.primaryUser}")
+      system.system.activationScripts.postActivation.text
+  ) [
+    { system = forge; home = forgeHome; }
+    { system = remilis; home = remilisHome; }
+  ]
+) "both hosts must run tailscaled instead of the Tailscale app and enable Tailscale SSH on switch";
 assert lib.assertMsg (
   forgeHome.android-sdk.enable
   && forgeHome.android-sdk.finalPackage.outPath == remilisHome.android-sdk.finalPackage.outPath

@@ -10,5 +10,6 @@
   ./homebrew.nix
   ./nix.nix
   ./softnet.nix
+  ./tailscaled.nix
   ./unfree.nix
 ]

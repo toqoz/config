@@ -8,7 +8,6 @@
       ../../darwin/apps/rpi-imager.nix
       ../../darwin/ghalet
       ../../darwin/spotlight.nix
-      ../../darwin/tailscaled.nix
     ]);
 
     nixpkgs.hostPlatform = "aarch64-darwin";
