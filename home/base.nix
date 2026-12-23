@@ -14,6 +14,7 @@
     ./java.nix
     ./pi
     ./repo.nix
+    ./rex
     ./scripts.nix
     ./starship
     ./tailscale.nix
