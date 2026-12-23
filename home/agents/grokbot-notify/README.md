@@ -154,7 +154,7 @@ Verified against Codex 0.167.0, Claude Code 2.1.318, Pi 1.5.0, and T3 0.1.7.
   not start notification delivery. Custom settings-source overrides or extension
   exclusion lists can prevent loading.
 
-Codex hooks are inline in managed `config.toml`; existing Orca `hooks.json` is
+Codex hooks are inline in managed `config.toml`; an existing `hooks.json` is
 preserved. Codex warns when both sources contain hooks. After activation, review
 and trust these hooks with `/hooks` in Codex. Untrusted hooks are skipped.
 The hook command uses the stable Home Manager profile path, and activation

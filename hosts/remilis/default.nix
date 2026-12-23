@@ -19,7 +19,6 @@
       ../../darwin/apps/macskk.nix
       ../../darwin/apps/music.nix
       ../../darwin/apps/notion-calendar.nix
-      ../../darwin/apps/orca.nix
       ../../darwin/apps/paper-design.nix
       ../../darwin/apps/safari.nix
       ../../darwin/apps/system-preferences.nix

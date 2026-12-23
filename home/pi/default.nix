@@ -94,7 +94,7 @@ in
       "ctrl+h"
     ];
     # Keep Alt-J for WezTerm, which remaps Shift-Enter to Alt-J.
-    # Orca/xterm can report Shift-Enter directly, so bind that too instead of
+    # xterm-compatible terminals can report Shift-Enter directly, so bind that too instead of
     # synthesizing an OS-level Alt-J that AeroSpace may intercept.
     "tui.input.newLine" = [
       "alt+j"
