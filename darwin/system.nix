@@ -2,6 +2,9 @@
 {
   # Keyboard remap — Caps Lock as Control. Done via system.keyboard so
   # the change persists across boots without depending on Karabiner.
+  # macOS applies this after Karabiner, which would then see caps_lock in
+  # its rules, so home/karabiner/karabiner.json repeats the remap as a
+  # simple modification; this one covers the times Karabiner is not running.
   system.keyboard.enableKeyMapping = true;
   system.keyboard.remapCapsLockToControl = true;
 
