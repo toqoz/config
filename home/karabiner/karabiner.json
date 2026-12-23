@@ -4,13 +4,14 @@
             "complex_modifications": {
                 "rules": [
                     {
-                        "description": "C-j to C-Backspace for macSKK on Zed",
+                        "description": "C-j to S-Backspace for macSKK on Zed and Rex",
                         "manipulators": [
                             {
                                 "conditions": [
                                     {
                                         "bundle_identifiers": [
-                                            "^dev\\.zed\\.Zed$"
+                                            "^dev\\.zed\\.Zed$",
+                                            "^com\\.superlogical\\.rex$"
                                         ],
                                         "type": "frontmost_application_if"
                                     }
