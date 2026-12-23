@@ -126,6 +126,7 @@
             # true, the overlay must live at the nix-darwin `nixpkgs` level.
             nixpkgs.overlays = [
               android-nixpkgs.overlays.default
+              (import ./packages/android-cli-overlay.nix)
               # Local workaround for nixpkgs-unstable / darwin breakage
               # encountered after a `nix flake update`:
               #
