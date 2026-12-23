@@ -67,6 +67,8 @@
     ripgrep
     fd
     git-wt
+    # Generates .xcodeproj from a project spec; Xcode comes from darwin/apps.
+    xcodegen
     openssh
     wget
     # Rust toolchain manager; projects pin versions via rust-toolchain.toml.
