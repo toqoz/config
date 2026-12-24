@@ -8,12 +8,17 @@ let
 
   managedSettings =
     {
-      model = "gpt-6.1-sol";
+      # GPT-6.2 Sol is the recommended everyday coding model; reach for
+      # `-m gpt-6.3-astra` for demanding work.
+      model = "gpt-6.2-sol";
 
       # Avoid Keychain prompts when T3 Code invokes Codex MCP servers.
       mcp_oauth_credentials_store = "file";
 
-      features.multi_agent = true;
+      # `features.multi_agent` is deprecated; `agents.enabled` is the current
+      # switch and already defaults to true. Keep it explicit so the intent
+      # survives the deprecation.
+      agents.enabled = true;
 
       # Codex's "Approve for me" mode: escalated commands go to the
       # automatic reviewer (guardian) instead of prompting, inside the
@@ -38,8 +43,14 @@ let
         ]
       );
 
-      notice.model_migrations."gpt-5.1-codex-mini" = "gpt-6.1-sol";
-      notice.model_migrations."gpt-5.4" = "gpt-6.1-sol";
+      notice.model_migrations = {
+        "gpt-5.1-codex-mini" = "gpt-6.2-sol";
+        "gpt-5.4" = "gpt-6.2-sol";
+        # GPT-5.6 Sol and Terra left the model picker on 2026-12-02 and began
+        # switching existing threads on 2026-12-23.
+        "gpt-5.6-sol" = "gpt-6.2-sol";
+        "gpt-5.6-terra" = "gpt-6.1-terra";
+      };
     }
     // lib.optionalAttrs config.programs.mcp.enable {
       mcp_servers = lib.mapAttrs (

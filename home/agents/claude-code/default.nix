@@ -60,12 +60,13 @@ in
 
     context = ../AGENTS.md;
     settings = {
-      autoUpdates = false;
-      includeCoAuthoredBy = false;
+      # Replaces the deprecated `includeCoAuthoredBy = false`: drop the commit
+      # trailer, the PR attribution, and the session link.
+      attribution = false;
       enableAllProjectMcpServers = true;
-      skipAutoPermissionPrompt = true;
       language = "japanese";
       plansDirectory = "./.agents/share/plans";
+      tui = "fullscreen";
 
       hooks = lib.genAttrs [ "UserPromptSubmit" "Stop" "StopFailure" "PreToolUse" ] (
         event: [
@@ -84,7 +85,6 @@ in
       );
 
       env = {
-        CLAUDE_CODE_NO_FLICKER = "1";
         # Allow T3 to fetch Claude usage. Restore "1" once T3 can disable
         # this setting only for its own Claude processes.
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "0";
