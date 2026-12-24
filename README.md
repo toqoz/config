@@ -173,6 +173,10 @@ Moving an existing Claude Code login into the Keychain requires `/logout`, which
 | asdf runtimes | [home/asdf/.tool-versions](home/asdf/.tool-versions) | Change the pins here, then run `asdf install` on each host. |
 | Homebrew formulae and casks | Homebrew metadata | Switch upgrades Brew-managed packages. App-managed updates are listed below. |
 
+`t/readme-inventory.test.mts` compares these tables with the configuration:
+a new locally built package, Homebrew declaration, or flake input without a
+row fails `node --test`, and so does a row whose target no longer exists.
+
 ### Upstream sources
 
 The input names below work with `nix flake update <input>`.
