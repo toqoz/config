@@ -498,6 +498,231 @@
       }
     },
     {
+      "id": 21,
+      "type": "row",
+      "title": "金額",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "collapsed": false
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "金額 (使用額・上限・残高)",
+      "description": "サービス・枠ごとの金額（USD）。使用額と上限は枠に紐づき、前払い残高はサービス単位なので月次として並べる。上限が未設定のサービス（Fireworks の既定）は上限が空のままになる。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(max by (service, window) (last_over_time(quota_used_usd[7d]) and on (host_name, service, window) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600)), \"key\", \"|\", \"service\", \"window\")",
+          "legendFormat": "used",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(max by (service, window) (last_over_time(quota_limit_usd[7d]) and on (host_name, service, window) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600)), \"key\", \"|\", \"service\", \"window\")",
+          "legendFormat": "limit",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_join(label_replace(max by (service) (last_over_time(credit_balance_usd[7d]) and on (host_name, service) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600)), \"window\", \"monthly\", \"\", \"\"), \"key\", \"|\", \"service\", \"window\")",
+          "legendFormat": "balance",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "key",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "key": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true,
+              "service 2": true,
+              "window 2": true,
+              "service 3": true,
+              "window 3": true
+            },
+            "indexByName": {
+              "service 1": 0,
+              "window 1": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "service 1": "サービス",
+              "window 1": "枠",
+              "Value #A": "使用額",
+              "Value #B": "上限",
+              "Value #C": "残高"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "サービス"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "枠"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "使用額"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "上限"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "残高"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "サービス",
+            "desc": false
+          },
+          {
+            "displayName": "枠",
+            "desc": false
+          }
+        ]
+      }
+    },
+    {
       "id": 5,
       "type": "row",
       "title": "推移",
@@ -506,7 +731,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 12
+        "y": 21
       },
       "panels": []
     },
@@ -522,7 +747,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 13
+        "y": 22
       },
       "fieldConfig": {
         "defaults": {
@@ -595,7 +820,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 13
+        "y": 22
       },
       "fieldConfig": {
         "defaults": {
@@ -647,7 +872,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 30
       },
       "panels": []
     },
@@ -664,7 +889,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 22
+        "y": 31
       },
       "fieldConfig": {
         "defaults": {
@@ -719,7 +944,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 22
+        "y": 31
       },
       "fieldConfig": {
         "defaults": {
@@ -775,7 +1000,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 37
       },
       "targets": [
         {
@@ -1005,7 +1230,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 46
       },
       "fieldConfig": {
         "defaults": {
@@ -1058,7 +1283,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 45
+        "y": 54
       },
       "panels": []
     },
@@ -1074,7 +1299,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 46
+        "y": 55
       },
       "fieldConfig": {
         "defaults": {
