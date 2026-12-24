@@ -5,7 +5,7 @@
 }:
 
 let
-  version = "0.23.31";
+  version = "0.23.38";
 
   # Pre-built release artifacts published at https://ntn.dev/releases/.
   # No source repository is published (Beta), so we consume the
@@ -15,19 +15,19 @@ let
   sources = {
     aarch64-darwin = {
       target = "aarch64-apple-darwin";
-      sha256 = "b83331f482c43d109e5f5c48b8c5f3c3bf63a06f06844437193801e8f23ef1d5";
+      sha256 = "bb5f2898a25c6b89073c0e2408a60cd236026f150f15d64f4a229f51edf35f52";
     };
     x86_64-darwin = {
       target = "x86_64-apple-darwin";
-      sha256 = "15dd7b5475568b4230c3e64233fca4a494f9d748c40403c55a2880604bd81458";
+      sha256 = "2692422854def1ae91a9c3274a8d1682a84884e56d591fff4e1625958f901687";
     };
     aarch64-linux = {
       target = "aarch64-unknown-linux-musl";
-      sha256 = "0b833b776bfd4fb209f838f02956950f91c282deb54e035b7664abdc05b67544";
+      sha256 = "04831ec267c1113a8653ee2e265d63b6d31ae660b670d7d2d3efadfd74a58a02";
     };
     x86_64-linux = {
       target = "x86_64-unknown-linux-musl";
-      sha256 = "05158fa909a5f442df158f2a24c12ce4b1abb9f99046c3aedfb471b305d18c68";
+      sha256 = "71e82f9aa21a477ac9b9f1a8b45f6a13ad82ae7cd87b9b55cc3f0955c4477c4a";
     };
   };
 

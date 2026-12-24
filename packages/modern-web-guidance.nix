@@ -2,11 +2,11 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "modern-web-guidance";
-  version = "1.0.3";
+  version = "1.0.5";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/${pname}/-/${pname}-${version}.tgz";
-    hash = "sha256-7dAu5G27zE41fFr1pWIm9Ak6Fw3Zt0/1vCUiYCSpubU=";
+    hash = "sha256-0KoZTQdCrFZJo3St70J/BaLPrCkPgB6dToyEyt9Tp1Q=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
