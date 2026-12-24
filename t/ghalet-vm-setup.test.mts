@@ -77,7 +77,7 @@ esac
     chmodSync(limactl, 0o755);
     const result = spawnSync('bash', [script, ...args], {
       encoding: 'utf8',
-      env: { ...process.env, GHALET_LIMACTL: limactl, GHALET_LIMA_TEMPLATE: '/tmpl.yaml', GHALET_JOB_STARTED_HOOK: join(repo, 'darwin/ghalet/job-started.sh') },
+      env: { ...process.env, GHALET_LIMACTL: limactl, GHALET_LIMA_TEMPLATE: '/tmpl.yaml', GHALET_JOB_STARTED_HOOK: join(repo, 'darwin/ghalet/job-started.sh'), GHALET_JOB_COMPLETED_HOOK: join(repo, 'darwin/ghalet/job-completed.sh') },
     });
     const calls = existsSync(log) ? readFileSync(log, 'utf8').trimEnd().split('\n') : [];
     const finalConfig = existsSync(config) ? readFileSync(config, 'utf8') : undefined;
@@ -92,7 +92,16 @@ const target = ['--scope', 'org', '--scale-set', 'label'];
 const wizard = `${shell}sudo ghalet systemd app setup --scope org --scale-set label --listen 127.0.0.1:8765`;
 const setToolCache = `${shell}sudo python3 -c <script> ${guestConfig} RUNNER_TOOL_CACHE /var/lib/ghalet-runner/toolcache`;
 const setJobHook = `${shell}sudo python3 -c <script> ${guestConfig} ACTIONS_RUNNER_HOOK_JOB_STARTED /usr/local/libexec/ghalet/job-started.sh`;
+const setJobCompletedHook = `${shell}sudo python3 -c <script> ${guestConfig} ACTIONS_RUNNER_HOOK_JOB_COMPLETED /usr/local/libexec/ghalet/job-completed.sh`;
+const installTmpBase = `${shell}sudo install -d -o ghalet-runner -g ghalet-runner -m 0700 /var/lib/ghalet-runner/tmp`;
 const installJobHook = `${shell}sudo install -D -o root -g root -m 0755 /dev/stdin /usr/local/libexec/ghalet/job-started.sh`;
+const installJobCompletedHook = `${shell}sudo install -D -o root -g root -m 0755 /dev/stdin /usr/local/libexec/ghalet/job-completed.sh`;
+const hookChecks = [
+  `${shell}sudo -u ghalet-runner test -r /usr/local/libexec/ghalet/job-started.sh`,
+  `${shell}sudo -u ghalet-runner test -x /usr/local/libexec/ghalet/job-started.sh`,
+  `${shell}sudo -u ghalet-runner test -r /usr/local/libexec/ghalet/job-completed.sh`,
+  `${shell}sudo -u ghalet-runner test -x /usr/local/libexec/ghalet/job-completed.sh`,
+];
 const runnerCheck = `${shell}sudo grep -Eq ^[[:space:]]+user:[[:space:]]*ghalet-runner[[:space:]]*$ ${guestConfig}`;
 const start = [
   `${shell}sudo ghalet config validate --config ${guestConfig}`,
@@ -108,6 +117,7 @@ runner:
   env:
     RUNNER_TOOL_CACHE: /var/lib/ghalet-runner/toolcache
     ACTIONS_RUNNER_HOOK_JOB_STARTED: /usr/local/libexec/ghalet/job-started.sh
+    ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /usr/local/libexec/ghalet/job-completed.sh
 logs:
   root: /var/log/ghalet/runners
 `;
@@ -124,9 +134,11 @@ test('first run creates the VM, runs the wizard, sets the tool cache, and starts
     runnerCheck,
     setToolCache,
     setJobHook,
+    setJobCompletedHook,
+    installTmpBase,
     installJobHook,
-    `${shell}sudo -u ghalet-runner test -r /usr/local/libexec/ghalet/job-started.sh`,
-    `${shell}sudo -u ghalet-runner test -x /usr/local/libexec/ghalet/job-started.sh`,
+    installJobCompletedHook,
+    ...hookChecks,
     `${shell}sudo ghalet config validate --config ${guestConfig}`,
     `${shell}systemctl is-active --quiet ghalet`,
     ...start.slice(1),
@@ -153,9 +165,11 @@ test('rerun after setup adds the tool cache and reloads the running service', ()
     runnerCheck,
     setToolCache,
     setJobHook,
+    setJobCompletedHook,
+    installTmpBase,
     installJobHook,
-    `${shell}sudo -u ghalet-runner test -r /usr/local/libexec/ghalet/job-started.sh`,
-    `${shell}sudo -u ghalet-runner test -x /usr/local/libexec/ghalet/job-started.sh`,
+    installJobCompletedHook,
+    ...hookChecks,
     `${shell}sudo ghalet config validate --config ${guestConfig}`,
     `${shell}systemctl is-active --quiet ghalet`,
     `${shell}sudo systemctl reload ghalet`,
@@ -166,7 +180,7 @@ test('rerun after setup adds the tool cache and reloads the running service', ()
 
 test('keeps an existing tool cache setting and does not reload', () => {
   const custom = wizardConfig.replace('  user: ghalet-runner\n',
-    '  user: ghalet-runner\n  env:\n    LANG: C.UTF-8\n    RUNNER_TOOL_CACHE: /srv/tools\n    ACTIONS_RUNNER_HOOK_JOB_STARTED: /usr/local/libexec/ghalet/job-started.sh\n');
+    '  user: ghalet-runner\n  env:\n    LANG: C.UTF-8\n    RUNNER_TOOL_CACHE: /srv/tools\n    ACTIONS_RUNNER_HOOK_JOB_STARTED: /usr/local/libexec/ghalet/job-started.sh\n    ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /usr/local/libexec/ghalet/job-completed.sh\n');
   const { status, stderr, calls, config } = run({ list: 'ghalet Running\n', config: custom, active: true });
   assert.equal(status, 0, stderr);
   assert.equal(config, custom);
@@ -219,4 +233,15 @@ test('refuses to replace another job-started hook', () => {
   assert.equal(config, custom);
   assert.ok(!calls.includes(installJobHook));
   assert.ok(!calls.some(c => c.includes('systemctl')));
+});
+
+test('refuses to replace another job-completed hook', () => {
+  const custom = wizardConfig.replace('  user: ghalet-runner\n',
+    '  user: ghalet-runner\n  env:\n    RUNNER_TOOL_CACHE: /srv/tools\n    ACTIONS_RUNNER_HOOK_JOB_STARTED: /usr/local/libexec/ghalet/job-started.sh\n    ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /srv/custom-complete.sh\n');
+  const { status, stderr, calls, config } = run({ list: 'ghalet Running\n', config: custom, active: true });
+  assert.notEqual(status, 0);
+  assert.match(stderr, /existing job-completed hook/);
+  assert.equal(config, custom);
+  assert.ok(!calls.includes(installJobCompletedHook));
+  assert.ok(!calls.some(c => c.includes('systemctl') || c.includes('install -d')));
 });
