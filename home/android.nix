@@ -26,7 +26,10 @@ in
       platforms-android-37-1
       sdk."ndk-${lib.replaceStrings [ "." ] [ "-" ] ndkVersion}"
       emulator
+      # whit's stories check boots `default`; its Japanese input check boots
+      # `google_apis`, so both variants stay in the SDK.
       system-images-android-35-default-arm64-v8a
+      system-images-android-35-google-apis-arm64-v8a
       system-images-android-36-google-apis-playstore-arm64-v8a
     ];
   };
