@@ -217,7 +217,6 @@ Unless noted below, these packages have no configured app self-update path.
 | Kanary | [Package](packages/kanary.nix) |
 | modern-web-guidance | [Package](packages/modern-web-guidance.nix) |
 | ntn | [Package](packages/ntn.nix) |
-| jrf, oj | [Package](packages/jrf.nix) |
 | vite-plus | [Package](packages/vite-plus.nix) |
 | deepseek-harness, dedicated Node and pnpm | [Module](home/deepseek-harness/default.nix) |
 | tailscale-serve | [Wrapper](packages/tailscale-serve.nix) |

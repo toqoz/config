@@ -17,7 +17,6 @@
     # fonttools CLI (pyftsubset, ttx, fonttools, ...). brotli is an optional
     # dependency required for WOFF2 read/write.
     (python3.withPackages (ps: with ps; [ fonttools brotli ]))
-    (callPackage ../packages/jrf.nix { })
     (callPackage ../packages/vite-plus.nix { })
     (callPackage ../packages/syno.nix { })
     llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.amp
