@@ -1,12 +1,15 @@
 # config
 
-macOS configuration managed with Nix, nix-darwin, and Home Manager.
-Both hosts share `home/base.nix`; host entry points select their additional tools and apps.
+macOS configuration managed with Nix, nix-darwin, and Home Manager, plus one
+NixOS host. Both macOS hosts share `home/base.nix`; Linux hosts share the
+smaller `home/linux-base.nix`. Host entry points select their additional tools
+and apps.
 
-| Host | Account | Profile |
-| ---- | ------- | ------- |
-| remilis | toqoz | Development and desktop |
-| forge01 | agent | Development subset |
+| Host | System | Account | Profile |
+| ---- | ------ | ------- | ------- |
+| remilis | aarch64-darwin | toqoz | Development and desktop |
+| forge01 | aarch64-darwin | agent | Development subset |
+| ras01 | aarch64-linux | nixos | Raspberry Pi 3B running object storage |
 
 ## Set up
 
@@ -180,6 +183,7 @@ Updating `flake.lock` does not update local package pins.
 | `nixpkgs` | [NixOS/nixpkgs](https://github.com/NixOS/nixpkgs), `nixpkgs-unstable` |
 | `home-manager` | [nix-community/home-manager](https://github.com/nix-community/home-manager) |
 | `nix-darwin` | [nix-darwin/nix-darwin](https://github.com/nix-darwin/nix-darwin) |
+| `sops-nix` | [Mic92/sops-nix](https://github.com/Mic92/sops-nix), secrets on both systems |
 | `llm-agents` | [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) |
 | `agent-skills` | [Kyure-A/agent-skills-nix](https://github.com/Kyure-A/agent-skills-nix), skill deployment module |
 | `android-nixpkgs` | [tadfisher/android-nixpkgs](https://github.com/tadfisher/android-nixpkgs), `stable` |
@@ -191,6 +195,7 @@ Updating `flake.lock` does not update local package pins.
 | Anthropic | [anthropics/skills](https://github.com/anthropics/skills) | `flake.lock`: `anthropic-skills` |
 | agent-browser | [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser) | `flake.lock`: `vercel-agent-browser` |
 | ketch | [1broseidon/ketch](https://github.com/1broseidon/ketch) | nixpkgs `ketch.src` (matches the installed CLI) |
+| syno | [babarot/syno](https://github.com/babarot/syno) | [packages/syno.nix](packages/syno.nix) `src` (matches the installed CLI) |
 | modern-web-guidance | [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance), distributed through npm | [packages/modern-web-guidance.nix](packages/modern-web-guidance.nix) |
 
 Skill selection and local adaptations live in
@@ -204,6 +209,7 @@ Some updates require work outside this repository:
 
 - Personal upstreams: update and publish `toqoz/t3-pstack`, then advance its lock here. Update the DeepSeek Harness application using the fork ops `sync.sh --install`; Nix manages its toolchain and service.
 - Self-updating apps: update on each Mac through the app. A Nix lock update does not select their versions.
+- ghalet runner VM on forge01: the Lima template and the ghalet deb inside the VM are updated by hand, as described in [darwin/ghalet/README.md](darwin/ghalet/README.md).
 - macOS and Xcode Command Line Tools: update through Apple's system tools on each Mac.
 - Project dependencies and project-specific runtimes: update their owning repositories and lockfiles.
 
@@ -214,13 +220,18 @@ Unless noted below, these packages have no configured app self-update path.
 
 | Package | Definition |
 | ------- | ---------- |
+| android-cli | [Overlay](packages/android-cli-overlay.nix) |
+| blender | [Package](packages/blender.nix) |
 | Kanary | [Package](packages/kanary.nix) |
 | modern-web-guidance | [Package](packages/modern-web-guidance.nix) |
 | ntn | [Package](packages/ntn.nix) |
+| syno | [Package](packages/syno.nix) |
 | vite-plus | [Package](packages/vite-plus.nix) |
 | deepseek-harness, dedicated Node and pnpm | [Module](home/deepseek-harness/default.nix) |
 | tailscale-serve | [Wrapper](packages/tailscale-serve.nix) |
 
+- android-cli: the overlay carries a newer version and hash than the locked nixpkgs, because `android apksim` needs 1.1.17205650. That part turns itself off once nixpkgs catches up; the rename to `android-cli` must stay, since apksim refuses to start from a parent binary with another name.
+- blender: pinned to the 4.5 LTS line, which the `blender` casks do not offer because they track the current release.
 - Kanary: automatic checks and installation are disabled in [app settings](darwin/apps/kanary.nix). Restart the app after switching.
 - vite-plus: `VP_NO_UPDATE_CHECK=1` disables update checks and notices. The wrapper installs the pinned backend on first use and restores it if the active version changes. Manual `vp upgrade` can still change the version until the next wrapper invocation.
 
@@ -231,10 +242,13 @@ Casks with `auto_updates true` use their app updater and are skipped by Brew.
 
 | Update path | Packages |
 | ----------- | -------- |
-| Brew on switch | `portless` (formula), `capcut`, `macskk` |
-| App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `rex-app`, `zed` |
+| Brew on switch | Formulas `lima` (forge01 only), `mas`, `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
+| App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `gyorgysh/keepresso/keepresso` (custom tap), `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `rex-app`, `zed` |
+| App Store | `Xcode` (`masApps`) |
 
-Cask policies checked on 2026-11-08. Definitions live in `darwin/apps/`.
+Cask policies checked on 2026-12-24. Definitions live in `darwin/apps/` and
+`darwin/ghalet/`.
+
 To force an update when an app updater falls behind:
 
 ```sh
