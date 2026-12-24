@@ -36,6 +36,9 @@ config=/etc/ghalet/config.yaml
 tool_cache=/var/lib/ghalet-runner/toolcache
 hook_source=${GHALET_JOB_STARTED_HOOK:-/etc/ghalet/job-started.sh}
 hook=/usr/local/libexec/ghalet/job-started.sh
+completed_source=${GHALET_JOB_COMPLETED_HOOK:-/etc/ghalet/job-completed.sh}
+completed_hook=/usr/local/libexec/ghalet/job-completed.sh
+short_tmp_base=/var/lib/ghalet-runner/tmp
 
 # Set runner.env.RUNNER_TOOL_CACHE unless the configuration already sets
 # it. Ghalet removes each job's work directory, which holds the default
@@ -51,6 +54,8 @@ env = runner.get("env") or {}
 if key in env:
     if key == "ACTIONS_RUNNER_HOOK_JOB_STARTED" and env[key] != value:
         sys.exit("ghalet-vm-setup: an existing job-started hook must be integrated explicitly")
+    if key == "ACTIONS_RUNNER_HOOK_JOB_COMPLETED" and env[key] != value:
+        sys.exit("ghalet-vm-setup: an existing job-completed hook must be integrated explicitly")
     sys.exit(0)
 env[key] = value
 runner["env"] = env
@@ -117,10 +122,16 @@ fi
 changed=$(guest sudo python3 -c "$set_runner_env" "$config" RUNNER_TOOL_CACHE "$tool_cache")
 hook_changed=$(guest sudo python3 -c "$set_runner_env" "$config" ACTIONS_RUNNER_HOOK_JOB_STARTED "$hook")
 if [ -n "$hook_changed" ]; then changed=changed; fi
-step "installing the per-job temporary-directory hook"
+completed_hook_changed=$(guest sudo python3 -c "$set_runner_env" "$config" ACTIONS_RUNNER_HOOK_JOB_COMPLETED "$completed_hook")
+if [ -n "$completed_hook_changed" ]; then changed=changed; fi
+step "installing the per-job temporary-directory hooks"
+guest sudo install -d -o ghalet-runner -g ghalet-runner -m 0700 "$short_tmp_base"
 guest sudo install -D -o root -g root -m 0755 /dev/stdin "$hook" < "$hook_source"
+guest sudo install -D -o root -g root -m 0755 /dev/stdin "$completed_hook" < "$completed_source"
 guest sudo -u ghalet-runner test -r "$hook"
 guest sudo -u ghalet-runner test -x "$hook"
+guest sudo -u ghalet-runner test -r "$completed_hook"
+guest sudo -u ghalet-runner test -x "$completed_hook"
 
 step "starting the ghalet service"
 guest sudo ghalet config validate --config "$config"

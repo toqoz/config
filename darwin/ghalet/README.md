@@ -50,25 +50,31 @@ runnerはorganization単位で登録し、使えるリポジトリはGitHubのru
 ### ジョブごとの一時領域
 
 `ghalet-vm-setup` は `runner.env.ACTIONS_RUNNER_HOOK_JOB_STARTED` を
-`/usr/local/libexec/ghalet/job-started.sh` に設定し、管理者所有のスクリプトをゲストへ導入する。
+`/usr/local/libexec/ghalet/job-started.sh`、
+`runner.env.ACTIONS_RUNNER_HOOK_JOB_COMPLETED` を
+`/usr/local/libexec/ghalet/job-completed.sh` に設定し、管理者所有のスクリプトをゲストへ導入する。
 `/etc/ghalet` はサービス専用のため、ジョブ用ユーザーが読める別の場所に置く。
 開始フックはジョブごとの `RUNNER_TEMP` を使い、`GITHUB_ENV` に次の値を書く。
 
-- `TMPDIR=$RUNNER_TEMP/tmp`
+- `TMPDIR=/var/lib/ghalet-runner/tmp/<12文字のジョブキー>` — `$RUNNER_TEMP/tmp` への短いシンボリックリンク
 - `NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache`
 
 値はジョブ開始時に展開する。静的な `.env` に `$RUNNER_TEMP` を書く方式ではない。
-一時領域はゲストのルートディスク上のジョブ領域に作成され、runner の後片付けと
+`TMPDIR` の実体はゲストのルートディスク上のジョブ領域に作成され、runner の後片付けと
 ジョブ領域の削除の対象になる。共有の `/tmp` tmpfs にキャッシュを蓄積させない。
-別の開始フックが設定されている場合、上書きせずセットアップを止める。
+`/var/lib/ghalet-runner/tmp` はジョブ用ユーザー所有の `0700` で、短い `TMPDIR` の下に
+`tsx-999/1234567.pipe` のような UNIX ドメインソケットを作っても 108 バイトの上限に収まる。
+終了フックはそのジョブのシンボリックリンクを削除し、開始フックは異常終了で残った壊れたリンクも掃除する。
+別の開始・終了フックが設定されている場合、上書きせずセットアップを止める。
 
 既存 VM に導入する際は、設定と既存フックをバックアップし、管理元の
-`job-started.sh` を反映して `ghalet-vm-setup` を再実行する。
+`job-started.sh` と `job-completed.sh` を反映して `ghalet-vm-setup` を再実行する。
 環境変数の変更は `systemctl reload ghalet` で次のジョブから適用する。
 ジョブ実行中にランナーや VM を再起動する必要はない。
 
-検証ジョブでは 2 つの値が `RUNNER_TEMP` 配下であること、ファイルシステムが
-`/tmp` と異なること、ジョブ終了後にその一時領域が残らないことを確認する。
+検証ジョブでは `TMPDIR` が 40 バイト以内であること、`realpath "$TMPDIR"` が
+`$RUNNER_TEMP/tmp` であること、ファイルシステムが `/tmp` と異なること、
+が確認できる。ジョブ終了後にシンボリックリンクとジョブの一時領域が残らないことも確認する。
 
 ### Playwright
 
