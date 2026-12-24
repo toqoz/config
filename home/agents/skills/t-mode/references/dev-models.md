@@ -8,9 +8,9 @@ for every activity. Independence, waiting tolerance, and quota remain filters.
 | ID | Requirement and resource target | OpenAI | Anthropic | DeepSeek |
 |---|---|---|---|---|
 | R0 | Exact mechanical work; minimize consumption, deterministic tools first | Luna low; Terra 6.1 non-reasoning | — | V4.1 Flash non-reasoning |
-| R1 | Bounded local reasoning and focused checks; low consumption | Terra 6.1 medium; Sol 6.1 low; Luna low with capable review (trial) | Haiku 5.5 high | V4.1 Flash cloud low (build 1017; observed near Sol); high/max with capable review |
-| R2 | Own an outcome across interfaces or resolve source-based choices; scale effort to difficulty | Sol 6.1 medium/high/xhigh; Astra medium (interactive) | Opus 5.5 medium/high; Sonnet 5.5 high/xhigh | V4.1 Flash low/medium with capable Sol/Sonnet review; high/max for waitable bulk |
-| R3 | Difficult hypotheses, subtle consequential judgment; accept more consumption and waiting | Sol 6.1 max; Astra high | Opus 5.5 xhigh/max; Sonnet 5.5 max (command-driven verification) | — |
+| R1 | Bounded local reasoning and focused checks; low consumption | Terra 6.1 medium; Sol 6.2 low; Luna low with capable review (trial) | Haiku 5.5 high | V4.1 Flash cloud low (build 1017; observed near Sol); high/max with capable review |
+| R2 | Own an outcome across interfaces or resolve source-based choices; scale effort to difficulty | Sol 6.2 medium/high/xhigh; Astra 6.3 medium (interactive) | Opus 5.6 medium/high; Sonnet 5.6 high/xhigh | V4.1 Flash low/medium with capable Sol/Sonnet review; high/max for waitable bulk |
+| R3 | Difficult hypotheses, subtle consequential judgment; accept more consumption and waiting | Sol 6.2 max; Astra 6.3 high | Opus 5.6 xhigh/max; Sonnet 5.6 max (command-driven verification) | — |
 
 R0 describes mechanical work, not a permanent limitation on its listed models.
 A lighter author plus capable review can replace a stronger solo author when
@@ -41,24 +41,24 @@ preferences to validate, not measured optimal routes. Explicit task choices win.
 
 | Role requirement | Starting choice | Other eligible choices by context |
 |---|---|---|
-| Explicitly requested t-mode intake | Sol 6.1 low | DeepSeek V4.1 Flash low (`ollama/deepseek-v4.1-flash:cloud`, build 1017); explicit thread model choices win |
+| Explicitly requested t-mode intake | Sol 6.2 low | DeepSeek V4.1 Flash low (`ollama/deepseek-v4.1-flash:cloud`, build 1017); explicit thread model choices win |
 | Exact mechanical edit | Intake or deterministic tool | R0 when bulk execution actually needs a worker |
-| Established bounded implementation | Terra 6.1 medium | Sol 6.1 low; Haiku 5.5 high; DeepSeek Flash low/medium with capable review; high/max for waitable bulk when shifting quota is useful |
-| Ordinary development or investigation across interfaces | Sol 6.1 medium | Sol high for harder reasoning; Sonnet high; DeepSeek Flash low/medium plus capable review when checking and repair are tractable |
-| Substantial source-based design or difficult investigation | Sol 6.1 high/xhigh | Opus 5.5 high; Astra medium for an interactive judgment |
-| Hard hypotheses or subtle consequential judgment | Sol 6.1 max or Astra high | Opus 5.5 xhigh; choose vendor with the independent evaluation role in mind |
+| Established bounded implementation | Terra 6.1 medium | Sol 6.2 low; Haiku 5.5 high; DeepSeek Flash low/medium with capable review; high/max for waitable bulk when shifting quota is useful |
+| Ordinary development or investigation across interfaces | Sol 6.2 medium | Sol high for harder reasoning; Sonnet high; DeepSeek Flash low/medium plus capable review when checking and repair are tractable |
+| Substantial source-based design or difficult investigation | Sol 6.2 high/xhigh | Opus 5.6 high; Astra 6.3 medium for an interactive judgment |
+| Hard hypotheses or subtle consequential judgment | Sol 6.2 max or Astra 6.3 high | Opus 5.6 xhigh; choose vendor with the independent evaluation role in mind |
 | Narrow complementary review, without compensating for a weak author | Haiku high after OpenAI; Terra medium or Sol low after Anthropic | Choose capable alternatives within R1; promote if the review needs deeper reasoning |
-| Standard independent review or review compensating for a cheaper author | Sonnet 5.5 high after OpenAI; Sol 6.1 medium after Anthropic/DeepSeek | Opus medium after OpenAI; raise review capability when detecting likely errors requires it |
-| High-consequence independent evaluation or difficult adjudication | Opus 5.5 xhigh after OpenAI; Sol 6.1 max/Astra high after Anthropic | Other R3 candidates preserving required independence; max only for the reasoning need |
-| Bounded technical classification assessment | Sol 6.1 medium, read-only | Raise effort only when the scope question itself is difficult |
-| Poteto coordinator | Opus 5.5 high | R2/R3 as explicitly selected; its workers use poteto's own preferences |
+| Standard independent review or review compensating for a cheaper author | Sonnet 5.6 high after OpenAI; Sol 6.2 medium after Anthropic/DeepSeek | Opus medium after OpenAI; raise review capability when detecting likely errors requires it |
+| High-consequence independent evaluation or difficult adjudication | Opus 5.6 xhigh after OpenAI; Sol 6.2 max/Astra 6.3 high after Anthropic | Other R3 candidates preserving required independence; max only for the reasoning need |
+| Bounded technical classification assessment | Sol 6.2 medium, read-only | Raise effort only when the scope question itself is difficult |
+| Poteto coordinator | Opus 5.6 high | R2/R3 as explicitly selected; its workers use poteto's own preferences |
 
-Use Sol 6.1 low as the starting model of a t-mode coordinator thread, with
+Use Sol 6.2 low as the starting model of a t-mode coordinator thread, with
 DeepSeek V4.1 Flash low on the `ollama/deepseek-v4.1-flash:cloud` route (build
 1017) as the alternative; do not spawn another router or switch a running thread
 to enforce it. This governs the t-mode thread only and
 does not set the model for ordinary non-t-mode development threads, which start
-from Sol 6.1 medium. Terra low is an R0 mechanical author and Terra/Luna stay
+from Sol 6.2 medium. Terra low is an R0 mechanical author and Terra/Luna stay
 within scoped delegation, so neither is a general thread default: one day of use
 reported t-mode intake, brief writing, and ordinary development under Terra low
 as inadequate, against earlier diagnostics that still favored it for retaining
