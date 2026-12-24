@@ -104,6 +104,149 @@ class ClaudeIntervalTest(unittest.TestCase):
         self.assertTrue(instance.claude_due())
 
 
+class PiAuthTest(unittest.TestCase):
+    def test_provider_key_is_read_from_the_pi_auth_file(self):
+        handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
+        json.dump({"fireworks": {"key": "fw_test"}}, handle)
+        handle.close()
+        self.addCleanup(os.unlink, handle.name)
+        self.assertEqual(collector.pi_provider_key("fireworks", handle.name), "fw_test")
+
+
+class FireworksMoneyTest(unittest.TestCase):
+    def test_units_and_nanos_are_one_amount(self):
+        self.assertAlmostEqual(collector.money_amount({"units": "12", "nanos": 500000000}), 12.5)
+
+    def test_malformed_amount_is_missing(self):
+        self.assertIsNone(collector.money_amount(None))
+        self.assertIsNone(collector.money_amount({"units": "oops"}))
+
+
+def metrics_of(instance):
+    return {m["name"]: m for m in instance.otlp_body()["resourceMetrics"][0]["scopeMetrics"][0]["metrics"]}
+
+
+def attrs_of(metric, index=0):
+    return {a["key"]: a["value"]["stringValue"] for a in metric["gauge"]["dataPoints"][index]["attributes"]}
+
+
+class FireworksSpendTest(unittest.TestCase):
+    def test_summary_sums_its_line_items(self):
+        summary = {
+            "lineItems": [
+                {"totalCost": {"units": "2", "nanos": 0}},
+                {"totalCost": {"units": "0", "nanos": 250000000}},
+                {"totalCost": None},
+            ]
+        }
+        self.assertAlmostEqual(collector.fireworks_spend(summary), 2.25)
+
+    def test_empty_ledger_is_zero(self):
+        self.assertEqual(collector.fireworks_spend({"lineItems": []}), 0.0)
+
+    def test_no_spend_cap_is_reported(self):
+        quotas = {"quotas": [{"name": "accounts/x/quotas/monthly-spend-usd", "value": "9999999"}]}
+        self.assertIsNone(collector.fireworks_spend_cap(quotas))
+
+    def test_configured_cap_is_reported(self):
+        quotas = {"quotas": [{"name": "accounts/x/quotas/monthly-spend-usd", "value": "40"}]}
+        self.assertEqual(collector.fireworks_spend_cap(quotas), 40.0)
+
+
+class FireworksCollectTest(unittest.TestCase):
+    def install(self, instance, responses):
+        original_http = collector.http_json
+        original_key = collector.pi_provider_key
+        collector.http_json = lambda url, headers=None, timeout=10: responses(url)
+        collector.pi_provider_key = lambda provider: "fw_test"
+        self.addCleanup(setattr, collector, "http_json", original_http)
+        self.addCleanup(setattr, collector, "pi_provider_key", original_key)
+        instance.fireworks_account_id = "toqoz"
+
+    def test_monthly_spend_limit_and_balance(self):
+        instance = collector.Collector("remilis")
+        instance.now = 1795390000.0
+
+        def responses(url):
+            if url.endswith("/balance"):
+                return {"money": {"currencyCode": "USD", "units": "3", "nanos": 0}}
+            if url.endswith("/quotas"):
+                return {"quotas": [{"name": "accounts/toqoz/quotas/monthly-spend-usd", "value": "40"}]}
+            if "/billing/summary" in url:
+                return {"lineItems": [{"totalCost": {"units": "10", "nanos": 0}}]}
+            raise AssertionError(url)
+
+        self.install(instance, responses)
+        instance.collect_fireworks()
+        metrics = metrics_of(instance)
+        self.assertEqual(metrics["quota_used_usd"]["gauge"]["dataPoints"][0]["asDouble"], 10.0)
+        self.assertEqual(metrics["quota_limit_usd"]["gauge"]["dataPoints"][0]["asDouble"], 40.0)
+        self.assertEqual(metrics["quota_used_percent"]["gauge"]["dataPoints"][0]["asDouble"], 25.0)
+        self.assertEqual(metrics["credit_balance_usd"]["gauge"]["dataPoints"][0]["asDouble"], 3.0)
+        self.assertEqual(attrs_of(metrics["quota_used_usd"]), {"service": "fireworks", "window": "monthly"})
+        self.assertEqual(attrs_of(metrics["credit_balance_usd"]), {"service": "fireworks"})
+
+    def test_uncapped_account_reports_no_percentage(self):
+        instance = collector.Collector("remilis")
+        instance.now = 1795390000.0
+
+        def responses(url):
+            if url.endswith("/balance"):
+                return {"money": {"currencyCode": "USD", "units": "0", "nanos": 0}}
+            if url.endswith("/quotas"):
+                return {"quotas": [{"name": "accounts/toqoz/quotas/monthly-spend-usd", "value": "9999999"}]}
+            if "/billing/summary" in url:
+                return {"lineItems": []}
+            raise AssertionError(url)
+
+        self.install(instance, responses)
+        instance.collect_fireworks()
+        names = set(metrics_of(instance))
+        self.assertIn("quota_used_usd", names)
+        self.assertNotIn("quota_limit_usd", names)
+        self.assertNotIn("quota_used_percent", names)
+
+    def test_month_window_brackets_the_current_month(self):
+        instance = collector.Collector("remilis")
+        instance.now = 1795390000.0
+
+        def responses(url):
+            if "/billing/summary" in url:
+                return {"lineItems": []}
+            return {"money": {"currencyCode": "USD", "units": "0"}, "quotas": []}
+
+        self.install(instance, responses)
+        instance.collect_fireworks()
+        metrics = metrics_of(instance)
+        start, _ = collector.month_bounds(instance.now)
+        resets = int(metrics["quota_resets_at_seconds"]["gauge"]["dataPoints"][0]["asInt"])
+        self.assertGreater(resets, instance.now)
+        self.assertGreater(resets, start)
+        self.assertEqual(
+            metrics["quota_window_seconds"]["gauge"]["dataPoints"][0]["asDouble"],
+            float(resets - start),
+        )
+
+    def test_a_second_pass_inside_the_interval_is_skipped(self):
+        instance = collector.Collector("remilis")
+        instance.now = 1795390000.0
+        calls = []
+
+        def responses(url):
+            calls.append(url)
+            if "/billing/summary" in url:
+                return {"lineItems": []}
+            return {"money": {"currencyCode": "USD", "units": "0"}, "quotas": []}
+
+        self.install(instance, responses)
+        instance.collect_fireworks()
+        seen = len(calls)
+        self.assertGreater(seen, 0)
+        instance.now += collector.FIREWORKS_MIN_INTERVAL - 1
+        instance.collect_fireworks()
+        self.assertEqual(len(calls), seen)
+
+
 class TokenParsingTest(unittest.TestCase):
     def test_claude_usage_is_split_into_kinds(self):
         record = {"message": {"usage": {
@@ -406,7 +549,7 @@ class OtlpBodyTest(unittest.TestCase):
         self.assertTrue(errors["isMonotonic"])
         self.assertEqual(errors["aggregationTemporality"], 2)
         counts = {p["attributes"][0]["value"]["stringValue"]: p["asInt"] for p in errors["dataPoints"]}
-        self.assertEqual(counts, {"codex": "2", "ollama_cloud": "1", "claude_code": "0", "opencode_go": "0"})
+        self.assertEqual(counts, {"codex": "2", "ollama_cloud": "1", "claude_code": "0", "opencode_go": "0", "fireworks": "0"})
 
     def test_scope_attribute_is_optional(self):
         instance = collector.Collector("remilis")

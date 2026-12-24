@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 try:
@@ -30,6 +31,7 @@ CLAUDE_CREDENTIAL_SERVICE = "Claude Code-credentials"
 CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 OPENCODE_USAGE_URL = "https://opencode.ai/inference/go/v1/usage"
+FIREWORKS_API_URL = "https://api.fireworks.ai"
 SECURITY = "/usr/bin/security"
 
 DEFAULT_ENDPOINT = "http://forge01:4318/v1/metrics"
@@ -43,6 +45,8 @@ TOKEN_HISTORY_SECONDS = 7 * 24 * 3600
 CLAUDE_PROJECTS = "~/.claude/projects"
 CODEX_SESSIONS = "~/.codex/sessions"
 PI_SESSIONS = "~/.pi/agent/sessions"
+# Provider API keys pi holds, reused here instead of a second credential store.
+PI_AUTH = "~/.pi/agent/auth.json"
 DSH_SESSIONS = "~/.local/share/deepseek-harness/state/sessions"
 DSH_SERVICE = "deepseek_harness"
 # One directory per session; each format generation is a separate file
@@ -69,8 +73,17 @@ CODEX_WINDOWS = [(60 * 6, "5h"), (60 * 24 * 14, "weekly"), (60 * 24 * 62, "month
 # often than the other sources.
 CLAUDE_MIN_INTERVAL = 300
 
+# Fireworks aggregates its usage ledger daily and caches the response for
+# several minutes, so an account-level poll per minute would only add load.
+FIREWORKS_MIN_INTERVAL = 300
+
+# `monthly-spend-usd` holds this value while no spend cap is configured; the
+# account also reports it as the maximum, so it cannot be told apart from a
+# real cap by any other field.
+FIREWORKS_UNSET_CAP = 9_999_999
+
 # Sources that report errors, so a healthy one keeps sending a zero counter.
-SOURCES = ("claude_code", "ollama_cloud", "opencode_go", "codex")
+SOURCES = ("claude_code", "ollama_cloud", "opencode_go", "codex", "fireworks")
 
 # Walk at most this many Codex session logs before giving up on the newest
 # `rate_limits`, so a brand-new session without one does not hide the previous.
@@ -135,6 +148,96 @@ def _int_leaves(value) -> dict:
     return result
 
 
+def pi_provider_key(provider: str, path: str | None = None) -> str:
+    """API key that pi stores for one provider."""
+    with open(path or os.path.expanduser(PI_AUTH), encoding="utf-8") as handle:
+        return json.load(handle)[provider]["key"]
+
+
+def money_amount(value) -> float | None:
+    """US dollars in a Fireworks `Money` object, which splits units and nanos."""
+    if not isinstance(value, dict):
+        return None
+    try:
+        units = float(value.get("units") or 0)
+        nanos = float(value.get("nanos") or 0)
+    except (TypeError, ValueError):
+        return None
+    return units + nanos / 1e9
+
+
+def fireworks_spend(summary) -> float | None:
+    """Rated cost of a `billing/summary` response, summed over its line items.
+
+    An empty ledger is a real zero: the free preview models report a cost of
+    zero per row, and an account that has not been billed yet has no rows.
+    """
+    if not isinstance(summary, dict):
+        return None
+    total = 0.0
+    for item in summary.get("lineItems") or []:
+        if not isinstance(item, dict):
+            continue
+        amount = money_amount(item.get("totalCost"))
+        if amount is not None:
+            total += amount
+    return total
+
+
+def fireworks_spend_cap(quotas) -> float | None:
+    """Monthly spend cap in USD, or None when the account has no real cap."""
+    if not isinstance(quotas, dict):
+        return None
+    for quota in quotas.get("quotas") or []:
+        if not isinstance(quota, dict):
+            continue
+        if str(quota.get("name") or "").rsplit("/", 1)[-1] != "monthly-spend-usd":
+            continue
+        try:
+            value = float(quota.get("value") or 0)
+        except (TypeError, ValueError):
+            return None
+        # Zero blocks every request, so it cannot express "this fraction of
+        # the cap is used" either.
+        return None if value <= 0 or value >= FIREWORKS_UNSET_CAP else value
+    return None
+
+
+def month_bounds(now: float) -> tuple[int, int]:
+    """UTC calendar-month boundaries around `now`, as epoch seconds."""
+    from datetime import datetime, timedelta, timezone
+
+    start = datetime.fromtimestamp(now, timezone.utc).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0
+    )
+    end = (start + timedelta(days=32)).replace(day=1)
+    return int(start.timestamp()), int(end.timestamp())
+
+
+def iso_utc(epoch: float) -> str:
+    """ISO-8601 UTC timestamp, the form Fireworks query parameters take."""
+    from datetime import datetime, timezone
+
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def fireworks_account(key: str) -> str:
+    """Bare account id for the one account this API key can see."""
+    payload = http_json(
+        f"{FIREWORKS_API_URL}/v1/accounts?pageSize=100",
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    names = [
+        str(item.get("name") or "").removeprefix("accounts/").strip("/")
+        for item in payload.get("accounts") or []
+        if isinstance(item, dict)
+    ]
+    names = [name for name in names if name]
+    if len(names) != 1:
+        raise SourceError(f"expected one account for this key, found {len(names)}")
+    return names[0]
+
+
 class Collector:
     def __init__(self, host: str, state_path: str | None = None) -> None:
         self.host = host
@@ -149,6 +252,9 @@ class Collector:
         self.dsh: dict[str, dict] = {}
         self.now = time.time()
         self.claude_next_at = 0.0
+        self.fireworks_next_at = 0.0
+        # Account ids never change while the key stays valid, so discover once.
+        self.fireworks_account_id: str | None = None
         self._load_state()
 
     # -- counters ---------------------------------------------------------
@@ -344,8 +450,7 @@ class Collector:
 
     def collect_opencode(self) -> None:
         try:
-            with open(os.path.expanduser("~/.pi/agent/auth.json"), encoding="utf-8") as handle:
-                key = json.load(handle)["opencode-go"]["key"]
+            key = pi_provider_key("opencode-go")
             data = http_json(
                 OPENCODE_USAGE_URL,
                 headers={"Authorization": f"Bearer {key}"},
@@ -366,6 +471,49 @@ class Collector:
                 resets_at=to_epoch(entry.get("resetsAt")),
                 observed_at=self.now,
             )
+
+    def collect_fireworks(self) -> None:
+        if self.now < self.fireworks_next_at:
+            return
+        self.fireworks_next_at = self.now + FIREWORKS_MIN_INTERVAL
+        try:
+            key = pi_provider_key("fireworks")
+            headers = {"Authorization": f"Bearer {key}"}
+            if self.fireworks_account_id is None:
+                self.fireworks_account_id = fireworks_account(key)
+            account = urllib.parse.quote(self.fireworks_account_id, safe="")
+            start, end = month_bounds(self.now)
+            window = urllib.parse.urlencode(
+                {"startTime": iso_utc(start), "endTime": iso_utc(end)}
+            )
+            balance = http_json(f"{FIREWORKS_API_URL}/v1/accounts/{account}/balance", headers=headers)
+            quotas = http_json(f"{FIREWORKS_API_URL}/v1/accounts/{account}/quotas", headers=headers)
+            summary = http_json(
+                f"{FIREWORKS_API_URL}/v1/accounts/{account}/billing/summary?{window}",
+                headers=headers,
+            )
+        except (OSError, KeyError, ValueError, urllib.error.URLError) as error:
+            self.fail("fireworks", error)
+            return
+
+        # Fireworks bills rated usage against a prepaid balance and caps the
+        # month, so it reports the same money window shape as the other
+        # accounts. Unrated free-preview usage shows up as zero cost rather
+        # than as a missing series.
+        attrs = {"service": "fireworks", "window": "monthly"}
+        spend = fireworks_spend(summary)
+        cap = fireworks_spend_cap(quotas)
+        self.emit("quota_used_usd", spend, attrs)
+        if cap is not None:
+            self.emit("quota_limit_usd", cap, attrs)
+            if spend is not None:
+                self.emit("quota_used_percent", spend / cap * 100, attrs)
+        self.emit("quota_resets_at_seconds", end, attrs)
+        self.emit("quota_observed_at_seconds", self.now, attrs)
+        self.emit("quota_window_seconds", end - start, attrs)
+        remaining = money_amount((balance or {}).get("money"))
+        if remaining is not None:
+            self.emit("credit_balance_usd", remaining, {"service": "fireworks"})
 
     def collect_codex(self) -> None:
         try:
@@ -755,6 +903,7 @@ class Collector:
             self.collect_claude,
             self.collect_ollama,
             self.collect_opencode,
+            self.collect_fireworks,
             self.collect_codex,
             self.collect_tokens,
         ):
