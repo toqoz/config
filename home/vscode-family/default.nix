@@ -11,7 +11,7 @@
   ];
 
   home.file."Library/Application Support/Cursor/User/settings.json".source =
-    lib.mkIf pkgs.stdenv.isDarwin (
+    lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
       config.lib.file.mkOutOfStoreSymlink
         "${config.my.repoPath}/home/vscode-family/cursor-settings.jsonc"
     );

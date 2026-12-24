@@ -6,7 +6,7 @@ let
   # `open -na` — async and headless-unfriendly. Point at the real binary
   # inside the app bundle so subprocess calls behave synchronously.
   sofficePath =
-    if pkgs.stdenv.isDarwin then
+    if pkgs.stdenv.hostPlatform.isDarwin then
       "${pkgs.libreoffice-bin}/Applications/LibreOffice.app/Contents/MacOS/soffice"
     else
       "${pkgs.libreoffice}/bin/soffice";
