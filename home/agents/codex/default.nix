@@ -9,8 +9,14 @@ let
   managedSettings =
     {
       # GPT-6.2 Sol is the recommended everyday coding model; reach for
-      # `-m gpt-6.3-astra` for demanding work.
+      # `-m gpt-6.3-astra` for demanding work. Its catalog default effort is
+      # `low`, so raise the default and leave higher levels to per-task flags.
       model = "gpt-6.2-sol";
+      model_reasoning_effort = "medium";
+
+      # `/review` and `codex review` otherwise reuse the session model. The
+      # automatic approval reviewer (`approvals_reviewer`) ignores this key.
+      review_model = "gpt-6.3-astra";
 
       # Avoid Keychain prompts when T3 Code invokes Codex MCP servers.
       mcp_oauth_credentials_store = "file";
