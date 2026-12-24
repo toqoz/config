@@ -17,12 +17,9 @@
       ../../darwin/apps/lark.nix
       ../../darwin/apps/linear.nix
       ../../darwin/apps/macskk.nix
-      ../../darwin/apps/music.nix
       ../../darwin/apps/notion-calendar.nix
       ../../darwin/apps/paper-design.nix
       ../../darwin/apps/safari.nix
-      ../../darwin/apps/system-preferences.nix
-      ../../darwin/apps/t3code.nix
       ../../darwin/apps/zed.nix
       ../../darwin/agent-instructions.nix
       ../../darwin/fonts.nix

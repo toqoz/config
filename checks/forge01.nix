@@ -207,10 +207,6 @@ assert lib.assertMsg (
   && lib.elem "linkGeneration" t3codePrepare.after
   && lib.elem "setupLaunchAgents" t3codePrepare.before
 ) "forge01 must run the T3 Code server on loopback with private logs and automatic restart";
-assert lib.assertMsg (
-  remilis.my.apps.t3code == { appId = "org.nixos.T3 Code (Beta)"; }
-  && !(forge.my.apps ? t3code)
-) "remilis must register the T3 Code bundle identifier; forge01 must not";
 assert lib.assertMsg (extraSystem == [ ])
   "forge01 environment.systemPackages contains packages absent from remilis: ${lib.concatStringsSep ", " extraSystem}";
 assert lib.assertMsg (
@@ -218,7 +214,6 @@ assert lib.assertMsg (
     let casks = map (cask: cask.name) host.homebrew.casks;
     in lib.elem "chatgpt" casks && !(lib.elem "codex-app" casks)
   ) [ forge remilis ]
-  && forge.my.apps.chatgpt == remilis.my.apps.chatgpt
   && lib.all (home:
     lib.elem llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex.outPath
       (paths home.home.packages)
@@ -227,7 +222,6 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   forge.programs._1password.enable
   && forge.programs._1password.package.outPath == remilis.programs._1password.package.outPath
-  && forge.my.apps."1password" == remilis.my.apps."1password"
 ) "forge01 must share 1Password desktop and CLI with remilis";
 assert lib.assertMsg (
   lib.all (host:
@@ -237,7 +231,6 @@ assert lib.assertMsg (
     in
     system.services.tailscale.enable
     && !(lib.elem "tailscale-app" (map (cask: cask.name) system.homebrew.casks))
-    && !(system.my.apps ? tailscale)
     && home.my.tailscale.cli == lib.getExe system.services.tailscale.package
     && lib.hasInfix
       (builtins.unsafeDiscardStringContext

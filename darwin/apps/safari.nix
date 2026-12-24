@@ -1,7 +1,5 @@
 { ... }:
 {
-  my.apps.safari.appId = "com.apple.Safari";
-
   system.defaults.CustomUserPreferences."com.apple.Safari" = {
     AutoFillFromAddressBook = false;
     AutoFillPasswords = false;

@@ -1,7 +1,5 @@
 { ... }:
 {
-  my.apps.rex.appId = "com.superlogical.rex";
-
   # The app bundles Rex Server; there is no server-only build for macOS, so
   # every host installs the same cask. The cask also links the `rex` CLI into
   # the Homebrew prefix, which is on PATH for the non-interactive SSH sessions

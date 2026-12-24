@@ -1,12 +1,10 @@
 [
-  ./app-registry.nix
   ./apps/1password.nix
   ./apps/chatgpt.nix
   ./apps/chrome.nix
   ./apps/ollama.nix
   ./apps/orbstack.nix
   ./apps/rex.nix
-  ./apps/slack.nix
   ./apps/xcode.nix
   ./homebrew.nix
   ./nix.nix

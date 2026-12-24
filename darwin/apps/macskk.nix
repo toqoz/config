@@ -1,6 +1,6 @@
 { ... }:
 {
-  # macSKK — Japanese IME (SKK-style). No windowed app, so no aerospace
-  # rule; no appId export for now.
+  # macSKK — Japanese IME (SKK-style). No windowed app, so it needs no
+  # window-management registration.
   homebrew.casks = [ "macskk" ];
 }

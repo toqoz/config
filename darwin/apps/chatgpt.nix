@@ -1,7 +1,5 @@
 { ... }:
 {
-  my.apps.chatgpt.appId = "com.openai.chat";
-
   homebrew.casks = [ "chatgpt" ];
 
   system.defaults.CustomUserPreferences."com.openai.chat" = {

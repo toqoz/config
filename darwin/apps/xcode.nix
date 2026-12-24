@@ -7,8 +7,6 @@
   #   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
   #   sudo xcodebuild -license accept
   #   xcodebuild -downloadPlatform iOS
-  my.apps.xcode.appId = "com.apple.dt.Xcode";
-
   # masApps needs the mas CLI and an App Store sign-in. Declare mas so
   # `cleanup = "uninstall"` does not remove it after brew bundle installs it.
   homebrew.brews = [ "mas" ];
