@@ -13,7 +13,6 @@
       ../../darwin/apps/grok-bot.nix
       ../../darwin/apps/kanary.nix
       ../../darwin/apps/karabiner.nix
-      ../../darwin/apps/keepresso.nix
       ../../darwin/apps/lark.nix
       ../../darwin/apps/linear.nix
       ../../darwin/apps/macskk.nix
@@ -48,7 +47,6 @@
       ../../home/packages.nix
       ../../home/quota-dashboard
       ../../home/t3code.nix
-      ../../home/t3-sleep-watcher
       ../../home/vscode-family
       ../../home/zed
     ];
@@ -65,7 +63,6 @@
     my.t3code.enable = true;
     my.t3code.desktop.enable = true;
     my.t3code.server.servePort = 3373;
-    my.t3code.sleepWatcher.enable = true;
 
     # Quota metrics are pushed to the otel-lgtm stack on forge01.
     my.quotaDashboard = {
