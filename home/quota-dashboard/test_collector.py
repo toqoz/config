@@ -113,15 +113,6 @@ class PiAuthTest(unittest.TestCase):
         self.assertEqual(collector.pi_provider_key("fireworks", handle.name), "fw_test")
 
 
-class FireworksMoneyTest(unittest.TestCase):
-    def test_units_and_nanos_are_one_amount(self):
-        self.assertAlmostEqual(collector.money_amount({"units": "12", "nanos": 500000000}), 12.5)
-
-    def test_malformed_amount_is_missing(self):
-        self.assertIsNone(collector.money_amount(None))
-        self.assertIsNone(collector.money_amount({"units": "oops"}))
-
-
 def metrics_of(instance):
     return {m["name"]: m for m in instance.otlp_body()["resourceMetrics"][0]["scopeMetrics"][0]["metrics"]}
 
@@ -130,30 +121,45 @@ def attrs_of(metric, index=0):
     return {a["key"]: a["value"]["stringValue"] for a in metric["gauge"]["dataPoints"][index]["attributes"]}
 
 
-class FireworksSpendTest(unittest.TestCase):
-    def test_summary_sums_its_line_items(self):
-        summary = {
-            "lineItems": [
-                {"totalCost": {"units": "2", "nanos": 0}},
-                {"totalCost": {"units": "0", "nanos": 250000000}},
-                {"totalCost": None},
-            ]
-        }
-        self.assertAlmostEqual(collector.fireworks_spend(summary), 2.25)
+class FireworksPlanTest(unittest.TestCase):
+    def test_active_plan_wins_over_newer_pending_one(self):
+        plans = [
+            {"tier": "PRO", "state": "PENDING_PAYMENT"},
+            {"tier": "STANDARD", "state": "ACTIVE"},
+        ]
+        self.assertEqual(collector.fireworks_plan(plans)["tier"], "STANDARD")
 
-    def test_empty_ledger_is_zero(self):
-        self.assertEqual(collector.fireworks_spend({"lineItems": []}), 0.0)
+    def test_canceling_plan_still_counts(self):
+        self.assertEqual(collector.fireworks_plan([{"state": "CANCELING"}])["state"], "CANCELING")
 
-    def test_no_spend_cap_is_reported(self):
-        quotas = {"quotas": [{"name": "accounts/x/quotas/monthly-spend-usd", "value": "9999999"}]}
-        self.assertIsNone(collector.fireworks_spend_cap(quotas))
+    def test_ended_plans_are_not_in_force(self):
+        self.assertIsNone(collector.fireworks_plan([{"state": "ENDED"}]))
 
-    def test_configured_cap_is_reported(self):
-        quotas = {"quotas": [{"name": "accounts/x/quotas/monthly-spend-usd", "value": "40"}]}
-        self.assertEqual(collector.fireworks_spend_cap(quotas), 40.0)
+    def test_missing_list_is_no_plan(self):
+        self.assertIsNone(collector.fireworks_plan(None))
 
 
 class FireworksCollectTest(unittest.TestCase):
+    PLANS = {
+        "nexusPlans": [
+            {
+                "tier": "PRO",
+                "state": "ACTIVE",
+                "currentPeriodStartTime": "2026-12-21T00:00:00Z",
+                "currentPeriodEndTime": "2027-01-21T00:00:00Z",
+            }
+        ]
+    }
+    USAGE = {
+        "monthly": {
+            "startTime": "2026-12-21T00:00:00Z",
+            "endTime": "2027-01-21T00:00:00Z",
+            "usedPercent": 53.25,
+        },
+        "rollingWindow": None,
+        "overageStatus": "OVERAGE_STATUS_ACTIVE",
+    }
+
     def install(self, instance, responses):
         original_http = collector.http_json
         original_key = collector.pi_provider_key
@@ -161,84 +167,65 @@ class FireworksCollectTest(unittest.TestCase):
         collector.pi_provider_key = lambda provider: "fw_test"
         self.addCleanup(setattr, collector, "http_json", original_http)
         self.addCleanup(setattr, collector, "pi_provider_key", original_key)
-        instance.fireworks_account_id = "toqoz"
 
-    def test_monthly_spend_limit_and_balance(self):
+    def responses(self, plans=None, usage=None):
+        def respond(url):
+            if "/v1/accounts?" in url:
+                return {"accounts": [{"name": "accounts/toqoz", "email": "t@example.com"}]}
+            if "/users?" in url:
+                return {"users": [{"name": "accounts/toqoz/users/toqoz"}]}
+            if url.endswith("/nexusPlans"):
+                return self.PLANS if plans is None else plans
+            if url.endswith("/nexusPlanUsage"):
+                return self.USAGE if usage is None else usage
+            raise AssertionError(url)
+        return respond
+
+    def test_monthly_plan_usage_and_reset(self):
         instance = collector.Collector("remilis")
         instance.now = 1795390000.0
-
-        def responses(url):
-            if url.endswith("/balance"):
-                return {"money": {"currencyCode": "USD", "units": "3", "nanos": 0}}
-            if url.endswith("/quotas"):
-                return {"quotas": [{"name": "accounts/toqoz/quotas/monthly-spend-usd", "value": "40"}]}
-            if "/billing/summary" in url:
-                return {"lineItems": [{"totalCost": {"units": "10", "nanos": 0}}]}
-            raise AssertionError(url)
-
-        self.install(instance, responses)
+        self.install(instance, self.responses())
         instance.collect_fireworks()
         metrics = metrics_of(instance)
-        self.assertEqual(metrics["quota_used_usd"]["gauge"]["dataPoints"][0]["asDouble"], 10.0)
-        self.assertEqual(metrics["quota_limit_usd"]["gauge"]["dataPoints"][0]["asDouble"], 40.0)
-        self.assertEqual(metrics["quota_used_percent"]["gauge"]["dataPoints"][0]["asDouble"], 25.0)
-        self.assertEqual(metrics["credit_balance_usd"]["gauge"]["dataPoints"][0]["asDouble"], 3.0)
-        self.assertEqual(attrs_of(metrics["quota_used_usd"]), {"service": "fireworks", "window": "monthly"})
-        self.assertEqual(attrs_of(metrics["credit_balance_usd"]), {"service": "fireworks"})
+        used = metrics["quota_used_percent"]["gauge"]["dataPoints"][0]
+        self.assertEqual(used["asDouble"], 53.25)
+        self.assertEqual(attrs_of(metrics["quota_used_percent"]), {"service": "fireworks", "window": "monthly"})
+        resets = metrics["quota_resets_at_seconds"]["gauge"]["dataPoints"][0]
+        self.assertEqual(resets["asDouble"], collector.to_epoch("2027-01-21T00:00:00Z"))
+        window = metrics["quota_window_seconds"]["gauge"]["dataPoints"][0]
+        self.assertEqual(window["asDouble"], collector.to_epoch("2027-01-21T00:00:00Z") - collector.to_epoch("2026-12-21T00:00:00Z"))
+        self.assertIn("quota_observed_at_seconds", metrics)
+        self.assertNotIn("quota_used_usd", metrics)
+        self.assertNotIn("credit_balance_usd", metrics)
 
-    def test_uncapped_account_reports_no_percentage(self):
+    def test_rolling_window_emits_five_hour_usage(self):
         instance = collector.Collector("remilis")
         instance.now = 1795390000.0
-
-        def responses(url):
-            if url.endswith("/balance"):
-                return {"money": {"currencyCode": "USD", "units": "0", "nanos": 0}}
-            if url.endswith("/quotas"):
-                return {"quotas": [{"name": "accounts/toqoz/quotas/monthly-spend-usd", "value": "9999999"}]}
-            if "/billing/summary" in url:
-                return {"lineItems": []}
-            raise AssertionError(url)
-
-        self.install(instance, responses)
+        usage = dict(self.USAGE, rollingWindow={"usedPercent": 20.0})
+        self.install(instance, self.responses(usage=usage))
         instance.collect_fireworks()
-        names = set(metrics_of(instance))
-        self.assertIn("quota_used_usd", names)
-        self.assertNotIn("quota_limit_usd", names)
-        self.assertNotIn("quota_used_percent", names)
+        points = metrics_of(instance)["quota_used_percent"]["gauge"]["dataPoints"]
+        by_window = {attrs_of({"gauge": {"dataPoints": [point]}})["window"]: point["asDouble"] for point in points}
+        self.assertEqual(by_window, {"monthly": 53.25, "5h": 20.0})
 
-    def test_month_window_brackets_the_current_month(self):
+    def test_account_without_a_plan_is_skipped(self):
         instance = collector.Collector("remilis")
         instance.now = 1795390000.0
-
-        def responses(url):
-            if "/billing/summary" in url:
-                return {"lineItems": []}
-            return {"money": {"currencyCode": "USD", "units": "0"}, "quotas": []}
-
-        self.install(instance, responses)
+        self.install(instance, self.responses(plans={"nexusPlans": [{"state": "ENDED"}]}))
         instance.collect_fireworks()
-        metrics = metrics_of(instance)
-        start, _ = collector.month_bounds(instance.now)
-        resets = int(metrics["quota_resets_at_seconds"]["gauge"]["dataPoints"][0]["asInt"])
-        self.assertGreater(resets, instance.now)
-        self.assertGreater(resets, start)
-        self.assertEqual(
-            metrics["quota_window_seconds"]["gauge"]["dataPoints"][0]["asDouble"],
-            float(resets - start),
-        )
+        self.assertEqual(set(metrics_of(instance)), {"collector_errors_total"})
+        self.assertEqual(instance.errors, {})
 
     def test_a_second_pass_inside_the_interval_is_skipped(self):
         instance = collector.Collector("remilis")
         instance.now = 1795390000.0
         calls = []
 
-        def responses(url):
+        def respond(url):
             calls.append(url)
-            if "/billing/summary" in url:
-                return {"lineItems": []}
-            return {"money": {"currencyCode": "USD", "units": "0"}, "quotas": []}
+            return self.responses()(url)
 
-        self.install(instance, responses)
+        self.install(instance, respond)
         instance.collect_fireworks()
         seen = len(calls)
         self.assertGreater(seen, 0)

@@ -37,7 +37,7 @@ All sources are read-only. Nothing refreshes a token.
 | `codex` | Newest `~/.codex/sessions/**/*.jsonl`, last `token_count` event's `rate_limits` | Scans sessions newest-first until one has `rate_limits`. Observation time is the event's own `timestamp` (file mtime as fallback). |
 | `ollama_cloud` | Local Ollama server: `/api/balance` | The server holds the cloud login, so no API key is needed. |
 | `opencode_go` | `GET https://opencode.ai/inference/go/v1/usage` with the `opencode-go` key from `~/.pi/agent/auth.json` | `rolling` / `weekly` / `monthly` percentages and reset times. |
-| `fireworks` | Fireworks account API with the `fireworks` key from `~/.pi/agent/auth.json`: `balance` for the prepaid credit, `billing/summary` for the month-to-date rated cost, `quotas` for the monthly spend cap | Account level, read every 5 minutes because the ledger is daily-bucketed and cached upstream. The account is the one the key can see; a multi-account key is an error rather than a guess. Free preview models bill nothing, so the spend series stays at zero until a rated model runs. The cap is reported only when it differs from the `monthly-spend-usd` value that means "no cap". |
+| `fireworks` | Fireworks API with the `fireworks` key from `~/.pi/agent/auth.json`: `accounts` and `users` resolve the account and user, `nexusPlans` picks the plan in force, and `users/{user}/nexusPlanUsage` gives the Nexus monthly plan allowance percentage | Account level, read every 5 minutes. The Nexus monthly plan is the quota meter; a rolling five-hour window is reported when the API returns one. The prepaid credit wallet is not collected: Fireworks usage is the plan percentage plus the token logs. The account is the one the key can see; a multi-account key is an error rather than a guess. |
 | `tokens` | Claude Code `~/.claude/projects/**/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, Pi `~/.pi/agent/sessions/**/*.jsonl`, DeepSeek harness `~/.local/share/deepseek-harness/state/sessions/*/*/session.v*.jsonl.zstd` | Tokens are counted from each log once, tracked by byte offset. Claude repeats every assistant message twice; the duplicate id is skipped. Pi is counted under `service="pi"` and the DeepSeek harness under `service="deepseek_harness"`, whatever provider they called. See [DeepSeek harness](#deepseek-harness) for its fork handling. |
 
 Grok Build is intentionally not collected yet.
@@ -188,3 +188,6 @@ curl -s --get http://localhost:3370/api/datasources/uid/prometheus/resources/api
   User-Agent, so the collector sends its own.
 - Monthly window length is assumed to be 30 days except for Ollama, which
   reports its billing period, so a monthly pace can be a day or two off.
+- Fireworks's prepaid credit balance and spend ledger are not collected; the
+  Nexus plan's monthly allowance is the quota, and per-model usage comes from
+  the token logs.

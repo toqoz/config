@@ -73,14 +73,9 @@ CODEX_WINDOWS = [(60 * 6, "5h"), (60 * 24 * 14, "weekly"), (60 * 24 * 62, "month
 # often than the other sources.
 CLAUDE_MIN_INTERVAL = 300
 
-# Fireworks aggregates its usage ledger daily and caches the response for
-# several minutes, so an account-level poll per minute would only add load.
+# Fireworks plan usage is cached upstream for several minutes, so an
+# account-level poll per minute would only add load.
 FIREWORKS_MIN_INTERVAL = 300
-
-# `monthly-spend-usd` holds this value while no spend cap is configured; the
-# account also reports it as the maximum, so it cannot be told apart from a
-# real cap by any other field.
-FIREWORKS_UNSET_CAP = 9_999_999
 
 # Sources that report errors, so a healthy one keeps sending a zero counter.
 SOURCES = ("claude_code", "ollama_cloud", "opencode_go", "codex", "fireworks")
@@ -154,88 +149,60 @@ def pi_provider_key(provider: str, path: str | None = None) -> str:
         return json.load(handle)[provider]["key"]
 
 
-def money_amount(value) -> float | None:
-    """US dollars in a Fireworks `Money` object, which splits units and nanos."""
-    if not isinstance(value, dict):
-        return None
-    try:
-        units = float(value.get("units") or 0)
-        nanos = float(value.get("nanos") or 0)
-    except (TypeError, ValueError):
-        return None
-    return units + nanos / 1e9
-
-
-def fireworks_spend(summary) -> float | None:
-    """Rated cost of a `billing/summary` response, summed over its line items.
-
-    An empty ledger is a real zero: the free preview models report a cost of
-    zero per row, and an account that has not been billed yet has no rows.
-    """
-    if not isinstance(summary, dict):
-        return None
-    total = 0.0
-    for item in summary.get("lineItems") or []:
-        if not isinstance(item, dict):
-            continue
-        amount = money_amount(item.get("totalCost"))
-        if amount is not None:
-            total += amount
-    return total
-
-
-def fireworks_spend_cap(quotas) -> float | None:
-    """Monthly spend cap in USD, or None when the account has no real cap."""
-    if not isinstance(quotas, dict):
-        return None
-    for quota in quotas.get("quotas") or []:
-        if not isinstance(quota, dict):
-            continue
-        if str(quota.get("name") or "").rsplit("/", 1)[-1] != "monthly-spend-usd":
-            continue
-        try:
-            value = float(quota.get("value") or 0)
-        except (TypeError, ValueError):
-            return None
-        # Zero blocks every request, so it cannot express "this fraction of
-        # the cap is used" either.
-        return None if value <= 0 or value >= FIREWORKS_UNSET_CAP else value
-    return None
-
-
-def month_bounds(now: float) -> tuple[int, int]:
-    """UTC calendar-month boundaries around `now`, as epoch seconds."""
-    from datetime import datetime, timedelta, timezone
-
-    start = datetime.fromtimestamp(now, timezone.utc).replace(
-        day=1, hour=0, minute=0, second=0, microsecond=0
-    )
-    end = (start + timedelta(days=32)).replace(day=1)
-    return int(start.timestamp()), int(end.timestamp())
-
-
-def iso_utc(epoch: float) -> str:
-    """ISO-8601 UTC timestamp, the form Fireworks query parameters take."""
-    from datetime import datetime, timezone
-
-    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def fireworks_account(key: str) -> str:
-    """Bare account id for the one account this API key can see."""
+def fireworks_account(key: str) -> tuple[str, str]:
+    """Bare account id and owner email for the one account this key can see."""
     payload = http_json(
         f"{FIREWORKS_API_URL}/v1/accounts?pageSize=100",
         headers={"Authorization": f"Bearer {key}"},
     )
+    accounts = []
+    for item in payload.get("accounts") or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").removeprefix("accounts/").strip("/")
+        if name:
+            accounts.append((name, str(item.get("email") or "").strip()))
+    if len(accounts) != 1:
+        raise SourceError(f"expected one account for this key, found {len(accounts)}")
+    return accounts[0]
+
+
+def fireworks_user(account: str, email: str, key: str) -> str:
+    """Bare user id of the account member the key belongs to."""
+    if not email:
+        raise SourceError("account has no email to resolve the user from")
+    query = urllib.parse.urlencode({"filter": f'email="{email}"', "pageSize": "2"})
+    payload = http_json(
+        f"{FIREWORKS_API_URL}/v1/accounts/{account}/users?{query}",
+        headers={"Authorization": f"Bearer {key}"},
+    )
     names = [
-        str(item.get("name") or "").removeprefix("accounts/").strip("/")
-        for item in payload.get("accounts") or []
+        str(item.get("name") or "").rsplit("/", 1)[-1]
+        for item in payload.get("users") or []
         if isinstance(item, dict)
     ]
     names = [name for name in names if name]
     if len(names) != 1:
-        raise SourceError(f"expected one account for this key, found {len(names)}")
+        raise SourceError(f"expected one user for this key, found {len(names)}")
     return names[0]
+
+
+def fireworks_plan(plans) -> dict | None:
+    """The Nexus plan in force for billing, or None when there is none.
+
+    The list is newest first; an active plan wins over a newer replacement
+    that is still waiting for payment, and an ended plan is never used.
+    """
+    if not isinstance(plans, list):
+        return None
+    entries = [plan for plan in plans if isinstance(plan, dict)]
+    for plan in entries:
+        if plan.get("state") in ("ACTIVE", "CANCELING"):
+            return plan
+    for plan in entries:
+        if plan.get("state") != "ENDED":
+            return plan
+    return None
 
 
 class Collector:
@@ -253,8 +220,10 @@ class Collector:
         self.now = time.time()
         self.claude_next_at = 0.0
         self.fireworks_next_at = 0.0
-        # Account ids never change while the key stays valid, so discover once.
+        # Account and user ids never change while the key stays valid, so
+        # discover once.
         self.fireworks_account_id: str | None = None
+        self.fireworks_user_id: str | None = None
         self._load_state()
 
     # -- counters ---------------------------------------------------------
@@ -479,41 +448,52 @@ class Collector:
         try:
             key = pi_provider_key("fireworks")
             headers = {"Authorization": f"Bearer {key}"}
-            if self.fireworks_account_id is None:
-                self.fireworks_account_id = fireworks_account(key)
+            if self.fireworks_account_id is None or self.fireworks_user_id is None:
+                account_id, email = fireworks_account(key)
+                self.fireworks_account_id = account_id
+                self.fireworks_user_id = fireworks_user(account_id, email, key)
             account = urllib.parse.quote(self.fireworks_account_id, safe="")
-            start, end = month_bounds(self.now)
-            window = urllib.parse.urlencode(
-                {"startTime": iso_utc(start), "endTime": iso_utc(end)}
+            user = urllib.parse.quote(self.fireworks_user_id, safe="")
+            plans = http_json(
+                f"{FIREWORKS_API_URL}/v1/accounts/{account}/nexusPlans",
+                headers=headers,
             )
-            balance = http_json(f"{FIREWORKS_API_URL}/v1/accounts/{account}/balance", headers=headers)
-            quotas = http_json(f"{FIREWORKS_API_URL}/v1/accounts/{account}/quotas", headers=headers)
-            summary = http_json(
-                f"{FIREWORKS_API_URL}/v1/accounts/{account}/billing/summary?{window}",
+            usage = http_json(
+                f"{FIREWORKS_API_URL}/v1/accounts/{account}/users/{user}/nexusPlanUsage",
                 headers=headers,
             )
         except (OSError, KeyError, ValueError, urllib.error.URLError) as error:
             self.fail("fireworks", error)
             return
 
-        # Fireworks bills rated usage against a prepaid balance and caps the
-        # month, so it reports the same money window shape as the other
-        # accounts. Unrated free-preview usage shows up as zero cost rather
-        # than as a missing series.
-        attrs = {"service": "fireworks", "window": "monthly"}
-        spend = fireworks_spend(summary)
-        cap = fireworks_spend_cap(quotas)
-        self.emit("quota_used_usd", spend, attrs)
-        if cap is not None:
-            self.emit("quota_limit_usd", cap, attrs)
-            if spend is not None:
-                self.emit("quota_used_percent", spend / cap * 100, attrs)
-        self.emit("quota_resets_at_seconds", end, attrs)
-        self.emit("quota_observed_at_seconds", self.now, attrs)
-        self.emit("quota_window_seconds", end - start, attrs)
-        remaining = money_amount((balance or {}).get("money"))
-        if remaining is not None:
-            self.emit("credit_balance_usd", remaining, {"service": "fireworks"})
+        if fireworks_plan((plans or {}).get("nexusPlans")) is None:
+            return
+        if not isinstance(usage, dict):
+            return
+        observed = self.now
+
+        monthly = usage.get("monthly")
+        if isinstance(monthly, dict) and monthly.get("usedPercent") is not None:
+            start = to_epoch(monthly.get("startTime"))
+            end = to_epoch(monthly.get("endTime"))
+            length = end - start if start is not None and end is not None and end > start else None
+            self.quota(
+                "fireworks",
+                "monthly",
+                used_percent=monthly.get("usedPercent"),
+                resets_at=end,
+                observed_at=observed,
+                window_seconds=length,
+            )
+
+        rolling = usage.get("rollingWindow")
+        if isinstance(rolling, dict) and rolling.get("usedPercent") is not None:
+            self.quota(
+                "fireworks",
+                "5h",
+                used_percent=rolling.get("usedPercent"),
+                observed_at=observed,
+            )
 
     def collect_codex(self) -> None:
         try:
