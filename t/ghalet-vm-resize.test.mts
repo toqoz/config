@@ -1,7 +1,8 @@
 // Behavior of darwin/ghalet/resize.sh against a fake limactl. Guest file
 // commands (test, python3) run for real on a local stand-in for
 // /etc/ghalet/config.yaml; Lima, ghalet and systemctl calls are recorded.
-// The fake `limactl list` prints `fake.list`: name, status, CPUs, memory bytes.
+// The fake `limactl list` prints `fake.list`: name, status, CPUs, memory bytes,
+// disk bytes.
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -80,7 +81,7 @@ exit 0
 }
 
 const shell = 'shell --workdir=/ ghalet ';
-const list = 'list --format {{.Name}} {{.Status}} {{.CPUs}} {{.Memory}}';
+const list = 'list --format {{.Name}} {{.Status}} {{.CPUs}} {{.Memory}} {{.Disk}}';
 const hasConfig = `${shell}sudo test -e ${guestConfig}`;
 const setLimits = (n = 4) => [
   hasConfig,
@@ -98,9 +99,10 @@ const startResized = (...edit: string[]) => [
   ...waitService,
 ];
 
-// `limactl list` rows: 2 CPUs and 4GiB, the size before any resize.
-const running = 'ghalet Running 2 4294967296\n';
-const stopped = 'ghalet Stopped 2 4294967296\n';
+// `limactl list` rows: 2 CPUs, 4GiB memory and 40GiB disk, the size before
+// any resize.
+const running = 'ghalet Running 2 4294967296 42949672960\n';
+const stopped = 'ghalet Stopped 2 4294967296 42949672960\n';
 
 const wizardConfig = `targets:
   - scope: https://github.com/org
@@ -127,7 +129,7 @@ capacity:
 test('without values, prints the current ones and changes nothing', () => {
   const { status, stdout, stderr, calls, config } = run({ list: running, config: limitedConfig.replace('capacity:\n  maxRunners: 4\n', '') });
   assert.equal(status, 0, stderr);
-  assert.equal(stdout, 'VM ghalet: Running, 2 CPUs, 4GiB memory\nmax runners: 2 (ghalet default)\nmax runners for label: 4\n');
+  assert.equal(stdout, 'VM ghalet: Running, 2 CPUs, 4GiB memory, 40GiB disk\nmax runners: 2 (ghalet default)\nmax runners for label: 4\n');
   assert.deepEqual(calls, [list, hasConfig, `${shell}sudo python3 -c <script> ${guestConfig} show`]);
   assert.equal(config, limitedConfig.replace('capacity:\n  maxRunners: 4\n', ''));
 });
@@ -135,7 +137,7 @@ test('without values, prints the current ones and changes nothing', () => {
 test('without values, does not start a stopped VM', () => {
   const { status, stdout, stderr, calls } = run({ list: stopped, config: wizardConfig });
   assert.equal(status, 0, stderr);
-  assert.equal(stdout, 'VM ghalet: Stopped, 2 CPUs, 4GiB memory\n');
+  assert.equal(stdout, 'VM ghalet: Stopped, 2 CPUs, 4GiB memory, 40GiB disk\n');
   assert.deepEqual(calls, [list]);
 });
 
@@ -169,16 +171,31 @@ test('resizing a running VM stops ghalet first and leaves the limits alone', () 
   assert.equal(config, wizardConfig);
 });
 
+test('--disk grows the disk of a running VM after stopping ghalet', () => {
+  const { status, stderr, calls } = run({ list: running, config: wizardConfig }, ['--disk', '80']);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(calls, [list, hasConfig, ...stopGhalet, 'stop ghalet', ...startResized('--disk 80'), ...finish]);
+});
+
 test('only values that differ from the VM are edited', () => {
-  const { status, stderr, calls } = run({ list: running, config: wizardConfig }, ['--cpus', '2', '--memory', '8']);
+  const { status, stderr, calls } = run({ list: running, config: wizardConfig },
+    ['--cpus', '2', '--memory', '8', '--disk', '40']);
   assert.equal(status, 0, stderr);
   assert.ok(calls.includes('edit --tty=false --start=false --memory 8 ghalet'), calls.join('\n'));
 });
 
 test('a matching size leaves the running VM alone', () => {
-  const { status, stderr, calls } = run({ list: running, config: wizardConfig }, ['--cpus', '2', '--memory', '4']);
+  const { status, stderr, calls } = run({ list: running, config: wizardConfig },
+    ['--cpus', '2', '--memory', '4', '--disk', '40']);
   assert.equal(status, 0, stderr);
   assert.deepEqual(calls, [list, hasConfig, ...finish]);
+});
+
+test('refuses to shrink the disk before touching the VM', () => {
+  const { status, stderr, calls } = run({ list: running, config: wizardConfig }, ['--disk', '20']);
+  assert.equal(status, 1);
+  assert.match(stderr, /40GiB disk; it can only grow/);
+  assert.deepEqual(calls, [list]);
 });
 
 test('a new size and limit on a running VM set the limit, then restart without reloading', () => {
@@ -215,7 +232,7 @@ test('a disabled service is neither started nor reloaded', () => {
 });
 
 test('needs a VM set up by ghalet-vm-setup', () => {
-  for (const fake of [{ list: 'other Running 2 4294967296\n' }, { list: running }]) {
+  for (const fake of [{ list: 'other Running 2 4294967296 42949672960\n' }, { list: running }]) {
     const { status, stderr, calls } = run(fake, ['--max-runners', '4']);
     assert.equal(status, 1, fake.list);
     assert.match(stderr, /run ghalet-vm-setup first/);
@@ -224,7 +241,7 @@ test('needs a VM set up by ghalet-vm-setup', () => {
 });
 
 test('values must be positive integers', () => {
-  for (const args of [['--memory', '8GiB'], ['--cpus', '0'], ['--max-runners', '-1']]) {
+  for (const args of [['--memory', '8GiB'], ['--cpus', '0'], ['--disk', '0'], ['--max-runners', '-1']]) {
     const { status, stderr, calls } = run({ list: running }, args);
     assert.equal(status, 2, args.join(' '));
     assert.match(stderr, /positive integer/);
@@ -233,7 +250,7 @@ test('values must be positive integers', () => {
 });
 
 test('--name selects the instance', () => {
-  const { status, stderr, calls } = run({ list: 'next Running 2 4294967296\n', config: wizardConfig }, ['--name', 'next', '--max-runners', '4']);
+  const { status, stderr, calls } = run({ list: 'next Running 2 4294967296 42949672960\n', config: wizardConfig }, ['--name', 'next', '--max-runners', '4']);
   assert.equal(status, 0, stderr);
   assert.ok(calls.includes(`shell --workdir=/ next sudo test -e ${guestConfig}`), calls.join('\n'));
 });

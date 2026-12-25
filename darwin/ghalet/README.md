@@ -118,18 +118,23 @@ ssh agent@forge01 'limactl template yq /etc/ghalet/lima.yaml ".provision[2].scri
 
 ### 並列数とVMのリソース
 
-**remilis**から `ghalet-vm-resize` で、同時に動かすジョブ数とVMのCPU・メモリを変える。渡した値だけを変え、
-引数なしなら現在の値を表示する。新しいVMは `lima.yaml` の `cpus` と `memory`（6 CPU、8GiB）で作られる。
+**remilis**から `ghalet-vm-resize` で、同時に動かすジョブ数とVMのCPU・メモリ・ディスクを変える。渡した値だけを変え、
+引数なしなら現在の値を表示する。新しいVMは `lima.yaml` の `cpus`、`memory`、`disk`（6 CPU、8GiB、80GiB）で作られる。
 
 ```sh
 ssh agent@forge01 ghalet-vm-resize                                    # 現在の値を表示
 ssh agent@forge01 ghalet-vm-resize --cpus 6 --memory 8 --max-runners 4
+ssh agent@forge01 ghalet-vm-resize --disk 80
 ```
 
 `--max-runners` はゲストの `capacity.maxRunners` と各targetの `scaling.maxRunners` を同じ値にする。ghaletの既定はどちらも2で、
 targetは自分の上限を超えて動かない。値が変わると稼働中のサービスに `reload` で反映され、全targetのdrainを待つ。
-`--cpus` と `--memory` が今のVMと違えば、ゲストのghaletを正常停止してからVMを止め、`limactl edit` で変えて起動し直す。
+`--cpus`、`--memory`、`--disk` が今のVMと違えば、ゲストのghaletを正常停止してからVMを止め、`limactl edit` で変えて起動し直す。
 正常停止に失敗したらVMは止めない。作り直したVMでは `--name` でVM名を渡す。
+
+ディスクは増やせるだけで縮められない。小さな値を渡すとVMに触れる前に止まる。
+増やしたディスクはゲストのcloud-initが起動時にroot partitionとfilesystemへ反映するので、
+再起動後にゲストの `df -h /` と `limactl list` のDISKで確認する。
 
 CPUはジョブが動くときだけホストを使うが、メモリは一度使うとVMを止めるまでホストに返らない。
 forge01（10コア、16GB）ではコーディングエージェントも動かすため、VMのメモリは8GiBまでにする。
@@ -154,6 +159,7 @@ debのバージョン判定、ファイル名、リリースURL、SHA-256を同�
 4. ゲスト内で `dpkg-query -W ghalet` のバージョンを確認し、初回と同じ `config validate`、`systemctl enable --now ghalet`、`status`、テストジョブを実行する。
 
 **Ubuntuイメージを更新する場合**は次節の手順で新しいVMを作る。既存VMのディスクはテンプレートのイメージ変更だけでは更新されない。
+サイズだけを変える場合は、テンプレートを適用したうえで `ghalet-vm-resize --disk` を使えばVMを作り直さずに増やせる。
 
 ### 正常停止の確認
 

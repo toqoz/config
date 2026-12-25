@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# Change a set-up ghalet Lima VM's CPUs, memory, or jobs run at once.
+# Change a set-up ghalet Lima VM's CPUs, memory, disk, or jobs run at once.
 # Values that are not given stay as they are; with none, print them.
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-usage: ghalet-vm-resize [--name NAME] [--cpus N] [--memory GIB] [--max-runners N]
+usage: ghalet-vm-resize [--name NAME] [--cpus N] [--memory GIB] [--disk GIB] [--max-runners N]
 
 Run it from remilis:
 
@@ -14,13 +14,15 @@ Run it from remilis:
   --name NAME       Lima instance name (default: ghalet)
   --cpus N          VM CPUs
   --memory GIB      VM memory in GiB
+  --disk GIB        VM disk in GiB (can only grow)
   --max-runners N   Jobs run at once: capacity.maxRunners and each
                     target's scaling.maxRunners in /etc/ghalet/config.yaml
 
-Without --cpus, --memory or --max-runners, print the current values.
-A new limit reloads a running service, which waits for assigned jobs.
-A new size restarts the VM; a running ghalet first stops, which also
-waits for assigned jobs.
+Without --cpus, --memory, --disk or --max-runners, print the current
+values. A new limit reloads a running service, which waits for assigned
+jobs. A new size restarts the VM; a running ghalet first stops, which
+also waits for assigned jobs. The guest expands its root filesystem to
+a larger disk on the next boot.
 EOF
 }
 
@@ -28,6 +30,7 @@ limactl=${GHALET_LIMACTL:-/opt/homebrew/bin/limactl}
 name=ghalet
 cpus=
 memory=
+disk=
 max_runners=
 config=/etc/ghalet/config.yaml
 gib=$((1024 * 1024 * 1024))
@@ -74,14 +77,15 @@ while [ $# -gt 0 ]; do
     --name) name=${2:?--name needs a value}; shift 2 ;;
     --cpus) cpus=${2:?--cpus needs a value}; shift 2 ;;
     --memory) memory=${2:?--memory needs a value}; shift 2 ;;
+    --disk) disk=${2:?--disk needs a value}; shift 2 ;;
     --max-runners) max_runners=${2:?--max-runners needs a value}; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
 done
-for value in "$cpus" "$memory" "$max_runners"; do
+for value in "$cpus" "$memory" "$disk" "$max_runners"; do
   if [ -n "$value" ] && ! [[ "$value" =~ ^[1-9][0-9]*$ ]]; then
-    echo "ghalet-vm-resize: --cpus, --memory and --max-runners take a positive integer" >&2
+    echo "ghalet-vm-resize: --cpus, --memory, --disk and --max-runners take a positive integer" >&2
     exit 2
   fi
 done
@@ -96,17 +100,17 @@ wait_service() {
   fi
 }
 
-read -r status current_cpus current_memory < <(
-  "$limactl" list --format '{{.Name}} {{.Status}} {{.CPUs}} {{.Memory}}' |
-    awk -v n="$name" '$1 == n { print $2, $3, $4 }'
+read -r status current_cpus current_memory current_disk < <(
+  "$limactl" list --format '{{.Name}} {{.Status}} {{.CPUs}} {{.Memory}} {{.Disk}}' |
+    awk -v n="$name" '$1 == n { print $2, $3, $4, $5 }'
 ) || true
 if [ -z "$status" ]; then
   echo "ghalet-vm-resize: no VM named $name; run ghalet-vm-setup first" >&2
   exit 1
 fi
 
-if [ -z "$cpus$memory$max_runners" ]; then
-  echo "VM $name: $status, $current_cpus CPUs, $(awk -v b="$current_memory" -v g="$gib" 'BEGIN { print b / g }')GiB memory"
+if [ -z "$cpus$memory$disk$max_runners" ]; then
+  echo "VM $name: $status, $current_cpus CPUs, $(awk -v b="$current_memory" -v g="$gib" 'BEGIN { print b / g }')GiB memory, $(awk -v b="$current_disk" -v g="$gib" 'BEGIN { print b / g }')GiB disk"
   if [ "$status" = Running ] && guest sudo test -e "$config"; then
     guest sudo python3 -c "$max_runners_py" "$config" show
   fi
@@ -119,6 +123,13 @@ if [ -n "$cpus" ] && [ "$cpus" != "$current_cpus" ]; then
 fi
 if [ -n "$memory" ] && [ "$((memory * gib))" != "$current_memory" ]; then
   edit+=(--memory "$memory")
+fi
+if [ -n "$disk" ] && [ "$((disk * gib))" != "$current_disk" ]; then
+  if [ "$((disk * gib))" -lt "$current_disk" ]; then
+    echo "ghalet-vm-resize: $name already has a $(awk -v b="$current_disk" -v g="$gib" 'BEGIN { print b / g }')GiB disk; it can only grow" >&2
+    exit 1
+  fi
+  edit+=(--disk "$disk")
 fi
 resize() {
   step "resizing VM $name: ${edit[*]}"
