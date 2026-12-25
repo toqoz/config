@@ -247,7 +247,7 @@ Casks with `auto_updates true` use their app updater and are skipped by Brew.
 | Update path | Packages |
 | ----------- | -------- |
 | Brew on switch | Formulas `lima` (forge01 only), `mas`, `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
-| App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `gyorgysh/keepresso/keepresso` (custom tap), `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `rex-app`, `zed` |
+| App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `gyorgysh/keepresso/keepresso` (custom tap), `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `rex-app`, `thaw`, `zed` |
 | App Store | `Xcode` (`masApps`) |
 
 Cask policies checked on 2026-12-24. Definitions live in `darwin/apps/` and

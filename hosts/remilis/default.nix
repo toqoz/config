@@ -20,6 +20,7 @@
       ../../darwin/apps/notion-calendar.nix
       ../../darwin/apps/paper-design.nix
       ../../darwin/apps/safari.nix
+      ../../darwin/apps/thaw.nix
       ../../darwin/apps/zed.nix
       ../../darwin/agent-instructions.nix
       ../../darwin/fonts.nix
