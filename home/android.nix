@@ -27,9 +27,11 @@ in
       sdk."ndk-${lib.replaceStrings [ "." ] [ "-" ] ndkVersion}"
       emulator
       # whit's stories check boots `default`; its Japanese input check boots
-      # `google_apis`, so both variants stay in the SDK.
+      # `google_apis`, so both variants stay in the SDK. forge01 needs the
+      # android-36 `default` image for the same AOSP-based checks.
       system-images-android-35-default-arm64-v8a
       system-images-android-35-google-apis-arm64-v8a
+      system-images-android-36-default-arm64-v8a
       system-images-android-36-google-apis-playstore-arm64-v8a
     ];
   };
