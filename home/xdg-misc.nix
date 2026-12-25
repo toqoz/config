@@ -18,4 +18,9 @@
 
     WGETHSTS = "${config.xdg.cacheHome}/wget/hsts";
   };
+
+  # XDG user executable directory. pipx, `pip install --user`, and
+  # `uv tool install` drop binaries here by default; most Linux distros add
+  # it to PATH for you, macOS does not.
+  home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
 }
