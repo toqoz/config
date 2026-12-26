@@ -26,8 +26,18 @@ let
   remilisT3codeAgent = remilisHome.launchd.agents.t3code;
   t3codePrepare = forgeHome.home.activation.prepareT3CodeLogs;
   t3codeState = "${forgeHome.xdg.stateHome}/t3code";
+  # forge01 sends gh and git through the GitHub gateway, so it alone has the
+  # gateway client and its own builds of the two commands.
+  gatewayPackages = byPname "clawpatrol" forgeHome.home.packages
+    ++ [ forgeHome.programs.gh.package forgeHome.programs.git.package ];
+  gatewayInclude = "\n[include]\n\tpath = \"${forgeHome.xdg.stateHome}/github-gateway/gitconfig\"\n";
+  # The git wrapper without the line that names the git it runs.
+  gitWrapper = home: builtins.filter
+    (line: !(lib.hasInfix "real_git=/nix/store/" line))
+    (lib.splitString "\n" home.programs.git.package.text);
   extraHome = lib.subtractLists
-    (toolPaths remilisHome ++ paths forgeDeepseek ++ paths forgePnpm ++ paths forgeT3Code)
+    (toolPaths remilisHome ++ paths forgeDeepseek ++ paths forgePnpm ++ paths forgeT3Code
+      ++ paths gatewayPackages)
     (toolPaths forgeHome);
   # forge01 runs the ghalet runner VM, so the ghalet VM commands are the
   # permitted environment.systemPackages divergences.
@@ -257,12 +267,17 @@ assert lib.assertMsg (!forge.services.aerospace.enable && !forge.system.keyboard
   "forge01 must not enable Aerospace or keyboard remapping";
 assert lib.assertMsg (
   forgeHome.programs.git.enable
-  && forgeHome.programs.git.settings == remilisHome.programs.git.settings
   && forgeHome.programs.git.ignores == remilisHome.programs.git.ignores
-  && forgeHome.programs.git.package.outPath == remilisHome.programs.git.package.outPath
-  && forgeHome.xdg.configFile."git/config".source == remilisHome.xdg.configFile."git/config".source
   && forgeHome.xdg.configFile."git/ignore".source == remilisHome.xdg.configFile."git/ignore".source
-) "forge01 must use the same Git settings, generated files, and wrapper as remilis";
+  && gitWrapper forgeHome == gitWrapper remilisHome
+  && lib.replaceStrings [ "${forgeHome.programs.gh.package}" ] [ "${remilisHome.programs.gh.package}" ]
+    forgeHome.xdg.configFile."git/config".text
+  == remilisHome.xdg.configFile."git/config".text + gatewayInclude
+) "forge01 must use the same Git settings and wrapper as remilis, except for the GitHub gateway";
+assert lib.assertMsg (
+  !(remilisHome.launchd.agents ? github-gateway)
+  && byPname "clawpatrol" remilisHome.home.packages == [ ]
+) "only forge01 may send gh and git through the GitHub gateway";
 assert lib.assertMsg (
   forgeSkills.enable
   && forgeSkills.catalog == remilisSkills.catalog

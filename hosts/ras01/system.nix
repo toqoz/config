@@ -7,6 +7,7 @@
 { pkgs, ... }:
 {
   imports = [
+    ./clawpatrol
     ./object-storage.nix
     ../../nixos/base.nix
     ../../nixos/git-identities
