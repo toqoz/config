@@ -19,6 +19,7 @@
     (python3.withPackages (ps: with ps; [ fonttools brotli ]))
     (callPackage ../packages/vite-plus.nix { })
     (callPackage ../packages/syno.nix { })
+    (callPackage ../packages/taildef.nix { })
     llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.amp
     llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.ccusage
   ];

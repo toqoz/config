@@ -271,6 +271,7 @@ Unless noted below, these packages have no configured app self-update path.
 | modern-web-guidance | [Package](packages/modern-web-guidance.nix) |
 | ntn | [Package](packages/ntn.nix) |
 | syno | [Package](packages/syno.nix) |
+| taildef | [Package](packages/taildef.nix) |
 | vite-plus | [Package](packages/vite-plus.nix) |
 | deepseek-harness, dedicated Node and pnpm | [Module](home/deepseek-harness/default.nix) |
 | tailscale-serve | [Wrapper](packages/tailscale-serve.nix) |
