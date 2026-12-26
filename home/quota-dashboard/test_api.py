@@ -1,6 +1,72 @@
+import json
+import pathlib
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 import api
+
+HOUR = 60  # samples; the test series have one per minute
+RESET = 72 * 3600
+
+
+class DashboardTest(unittest.TestCase):
+    def test_usage_table_follows_the_same_rule(self):
+        path = pathlib.Path(__file__).parent / "dashboards" / "dashboard.json"
+        panels = json.loads(path.read_text(encoding="utf-8"))["panels"]
+        table = next(panel for panel in panels if panel["title"] == "使用率とリセット")
+        for target in table["targets"]:
+            if target["legendFormat"] != "age":
+                self.assertIn(api.CURRENT, target["expr"], target["legendFormat"])
+
+
+@unittest.skipUnless(shutil.which("promtool"), "promtool is not installed")
+class CurrentObservationTest(unittest.TestCase):
+    """Evaluate the PromQL against samples from hosts that stop reporting."""
+
+    @staticmethod
+    def host(name: str, used: int, samples: int, resets_at: int = RESET) -> list[dict]:
+        labels = f'{{host_name="{name}", service="claude_code", window="weekly"}}'
+        return [
+            {"series": f"quota_used_percent{labels}", "values": f"{used}x{samples}"},
+            {"series": f"quota_resets_at_seconds{labels}", "values": f"{resets_at}x{samples}"},
+            {"series": f"quota_observed_at_seconds{labels}", "values": f"0+60x{samples}"},
+        ]
+
+    def assert_used(self, series: list[dict], at: str, expected: int | None) -> None:
+        samples = []
+        if expected is not None:
+            samples = [{"labels": '{service="claude_code", window="weekly"}', "value": expected}]
+        case = {
+            "interval": "1m",
+            "input_series": series,
+            "promql_expr_test": [
+                {"expr": api.current("quota_used_percent"), "eval_time": at, "exp_samples": samples}
+            ],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "test.json"
+            path.write_text(json.dumps({"tests": [case]}), encoding="utf-8")
+            result = subprocess.run(
+                ["promtool", "test", "rules", str(path)], capture_output=True, text=True
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_exhausted_quota_stays_until_the_reset(self):
+        series = self.host("remilis", 100, 1 * HOUR)
+        self.assert_used(series, "71h59m", 100)
+        self.assert_used(series, "72h1m", None)
+
+    def test_value_past_its_reset_stays_for_six_hours(self):
+        series = self.host("remilis", 40, 1 * HOUR, resets_at=3600)
+        self.assert_used(series, "6h59m", 40)
+        self.assert_used(series, "7h1m", None)
+
+    def test_newer_host_wins_over_a_stale_maximum(self):
+        series = self.host("forge01", 100, 1 * HOUR) + self.host("remilis", 5, 2 * HOUR)
+        self.assert_used(series, "2h", 5)
+        self.assert_used(series, "48h", 5)
 
 
 class VectorTest(unittest.TestCase):

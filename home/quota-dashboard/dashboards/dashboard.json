@@ -39,7 +39,7 @@
       "id": 15,
       "type": "table",
       "title": "使用率とリセット",
-      "description": "サービス・枠ごとに使用率、時間の進みに対する超過（使用率 − 枠の経過率、pt）、リセットまでと実際のリセット時刻を1行で示す。超過が正なら時間より速く消費している。6時間以上前の観測しかないホストは除外する。",
+      "description": "サービス・枠ごとに使用率、時間の進みに対する超過（使用率 − 枠の経過率、pt）、リセットまでと実際のリセット時刻を1行で示す。超過が正なら時間より速く消費している。ホスト間では一番新しい観測を使う。観測が途絶えても、その枠がリセットされるまでは最後の値を残し、リセット後は6時間以上前の観測を除外する。",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -57,7 +57,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_join(max by (service, window, scope) (last_over_time(quota_used_percent[7d]) and on (host_name, service, window, scope) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600)), \"key\", \"|\", \"service\", \"window\", \"scope\")",
+          "expr": "label_join(max by (service, window, scope) (last_over_time(quota_used_percent[7d]) and on (host_name, service, window, scope) (last_over_time(quota_observed_at_seconds[7d]) == on (service, window, scope) group_left() max by (service, window, scope) (last_over_time(quota_observed_at_seconds[7d]))) and on (host_name, service, window, scope) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600 or last_over_time(quota_resets_at_seconds[7d]) > time())), \"key\", \"|\", \"service\", \"window\", \"scope\")",
           "legendFormat": "used",
           "instant": true,
           "range": false,
@@ -69,7 +69,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_join(max by (service, window, scope) (last_over_time(quota_resets_at_seconds[7d]) and on (host_name, service, window, scope) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600)), \"key\", \"|\", \"service\", \"window\", \"scope\") * 1000",
+          "expr": "label_join(max by (service, window, scope) (last_over_time(quota_resets_at_seconds[7d]) and on (host_name, service, window, scope) (last_over_time(quota_observed_at_seconds[7d]) == on (service, window, scope) group_left() max by (service, window, scope) (last_over_time(quota_observed_at_seconds[7d]))) and on (host_name, service, window, scope) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600 or last_over_time(quota_resets_at_seconds[7d]) > time())), \"key\", \"|\", \"service\", \"window\", \"scope\") * 1000",
           "legendFormat": "resets",
           "instant": true,
           "range": false,
@@ -81,7 +81,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_join(max by (service, window, scope) (last_over_time(quota_resets_at_seconds[7d]) and on (host_name, service, window, scope) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600)), \"key\", \"|\", \"service\", \"window\", \"scope\") * 1000",
+          "expr": "label_join(max by (service, window, scope) (last_over_time(quota_resets_at_seconds[7d]) and on (host_name, service, window, scope) (last_over_time(quota_observed_at_seconds[7d]) == on (service, window, scope) group_left() max by (service, window, scope) (last_over_time(quota_observed_at_seconds[7d]))) and on (host_name, service, window, scope) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600 or last_over_time(quota_resets_at_seconds[7d]) > time())), \"key\", \"|\", \"service\", \"window\", \"scope\") * 1000",
           "legendFormat": "resets_abs",
           "instant": true,
           "range": false,
@@ -105,7 +105,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_join(max by (service, window, scope) (clamp_max(clamp_min((last_over_time(quota_window_seconds[7d]) - (last_over_time(quota_resets_at_seconds[7d]) - time())) / last_over_time(quota_window_seconds[7d]) * 100, 0), 100) and on (host_name, service, window, scope) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600)), \"key\", \"|\", \"service\", \"window\", \"scope\")",
+          "expr": "label_join(max by (service, window, scope) (clamp_max(clamp_min((last_over_time(quota_window_seconds[7d]) - (last_over_time(quota_resets_at_seconds[7d]) - time())) / last_over_time(quota_window_seconds[7d]) * 100, 0), 100) and on (host_name, service, window, scope) (last_over_time(quota_observed_at_seconds[7d]) == on (service, window, scope) group_left() max by (service, window, scope) (last_over_time(quota_observed_at_seconds[7d]))) and on (host_name, service, window, scope) (time() - last_over_time(quota_observed_at_seconds[7d]) < 21600 or last_over_time(quota_resets_at_seconds[7d]) > time())), \"key\", \"|\", \"service\", \"window\", \"scope\")",
           "legendFormat": "elapsed",
           "instant": true,
           "range": false,
