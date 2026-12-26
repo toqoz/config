@@ -383,10 +383,12 @@ assert lib.assertMsg (
   && !(remilis.launchd.daemons ? nix-deploy)
 ) "the forge01 deploy job must run only on demand, and its plist must not change between generations or nix-darwin stops the job during its own activation";
 assert lib.assertMsg (
-  lib.elem
-    "agent ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${deployJob.label}"
-    (lib.splitString "\n" forge.security.sudo.extraConfig)
-) "agent must be able to start the deploy job, and only that exact command";
+  let
+    rules = builtins.filter (lib.hasInfix "launchctl") (lib.splitString "\n" forge.security.sudo.extraConfig);
+  in
+  rules == [ "deploy ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${deployJob.label}" ]
+  && deployJob.user != forge.system.primaryUser
+) "only the deploy account may start the deploy job; the account that runs coding agents can push to main, so it must not";
 pkgs.runCommand "forge01-contract" { } ''
   touch "$out"
 ''

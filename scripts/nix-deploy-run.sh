@@ -46,4 +46,8 @@ fi
 echo "nix-deploy: switching $host to $repo@$revision"
 "$rebuild" switch --flake "github:$repo/$revision#$host"
 status=$?
+if [ "$status" -eq 0 ]; then
+  # scripts/deploy-darwin.sh lists what is new since this revision.
+  echo "$revision" >"${NIX_DEPLOY_REVISION:-/var/db/net.toqoz.nix-deploy.revision}"
+fi
 exit "$status"

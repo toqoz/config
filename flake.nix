@@ -88,9 +88,12 @@
         in
         pkgs.writeShellApplication {
           name = "deploy-${host}";
-          runtimeInputs = [ pkgs.bash ];
+          runtimeInputs = [ pkgs.bash pkgs.git ];
           text = ''
-            exec bash ${./scripts/deploy-darwin.sh} ${username}@${host} ${job.label} ${job.log} src/github.com/ToQoz/config
+            export DEPLOY_LABEL=${job.label} DEPLOY_LOG=${job.log} DEPLOY_REVISION=${job.revision}
+            export DEPLOY_REPO=${job.repo} DEPLOY_BRANCH=${job.branch}
+            export DEPLOY_CHECKOUT=src/github.com/ToQoz/config
+            exec bash ${./scripts/deploy-darwin.sh} ${job.user}@${host} ${username}@${host}
           '';
         };
 

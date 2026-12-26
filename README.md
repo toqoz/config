@@ -101,7 +101,7 @@ available on `aarch64-linux`.
 | --- | ------ | ------- | ------- |
 | `build-<host>` | Either Mac | Nothing; it only builds this checkout | Checking a change |
 | `switch-<host>` | The target Mac | This checkout, with sudo | remilis, first activations, and the forge01 changes listed below |
-| `deploy-forge01` | remilis | GitHub's `main`, without a password | Routine forge01 updates |
+| `deploy-forge01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine forge01 updates |
 
 For remilis, run `git pull --ff-only` in its checkout, then `nix run .#switch-remilis`.
 
@@ -111,18 +111,37 @@ For forge01, push integrated changes, then run on remilis:
 	nix run .#deploy-forge01
 ```
 
-It fast-forwards the checkout on forge01, which some settings link into, starts the launchd job
-`net.toqoz.nix-deploy` there, and prints the job's log until the switch ends.
+It lists the commits since the last deploy, fast-forwards the checkout on forge01, which some settings link into,
+starts the launchd job `net.toqoz.nix-deploy` there, and prints the job's log until the switch ends.
 The job keeps running if the connection drops; its log is `/var/log/nix-deploy.log` on forge01.
 If the checkout is not on a clean `main`, the deploy continues with a warning and the linked settings stay as they are.
 
-Set up the job once, on forge01's screen (Screen Sharing works):
+### Set up deploys to forge01
 
-1. In a terminal, run `git pull --ff-only` and `nix run .#switch-forge01`.
-2. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
+Do this once, on forge01's screen (Screen Sharing works).
+
+1. Create the account that may start the job. Enter a new random password when asked and keep it in 1Password;
+   deploys never use it, and with an empty one any local account could become `deploy`.
+
+   ```sh
+	sudo sysadminctl -addUser deploy -fullName "Nix deploy" -home /var/empty -shell /bin/sh -password -
+	sudo dscl . -create /Users/deploy IsHidden 1
+   ```
+
+2. Run `git pull --ff-only` and `nix run .#switch-forge01`.
+3. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
    Press Cmd+Shift+G and choose `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy`.
+   macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
+4. In the Tailscale policy, allow SSH from your own devices to forge01 as `deploy`, but not from forge01.
+5. Check that each of these fails in a terminal on forge01. Coding agents run there as `agent` and can push to `main`,
+   so if one succeeds, they can apply their own changes as root.
 
-macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
+   ```sh
+	ssh deploy@forge01 true
+	sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
+   ```
+
+### When to switch on forge01 instead
 
 Use the same `switch-forge01` on forge01's screen for:
 

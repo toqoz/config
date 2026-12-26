@@ -1,9 +1,9 @@
 # Switch this Mac to GitHub's `main` on demand, started over SSH.
 #
 # `nix run .#deploy-<host>` starts a root launchd job here instead of running
-# darwin-rebuild inside the SSH session. The account can start the job without
-# a password but cannot choose what it applies, and the switch keeps going when
-# the switch itself restarts tailscaled and drops the session.
+# darwin-rebuild inside the SSH session, so the switch keeps going when it
+# restarts tailscaled and drops the session. Only the `deploy` account may start
+# the job, and it cannot choose what the job applies.
 # Background: docs/decisions/006-forge01-launchd-deploy.md.
 { config, lib, pkgs, ... }:
 let
@@ -42,9 +42,10 @@ in
     export HOME=/var/root
     export NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
     export NIX_DEPLOY_LOG=${job.log}
+    export NIX_DEPLOY_REVISION=${job.revision}
     export NIX_DEPLOY_LAUNCHER=${job.launcher}
     exec /bin/bash ${../../scripts/nix-deploy-run.sh} \
-      ${lib.getExe pkgs.git} toqoz/config main ${config.networking.localHostName}
+      ${lib.getExe pkgs.git} ${job.repo} ${job.branch} ${config.networking.localHostName}
   '';
 
   # No RunAtLoad, KeepAlive, or schedule: it runs only when kickstarted.
@@ -58,8 +59,10 @@ in
     AbandonProcessGroup = true;
   };
 
-  # The exact command only: no `-k`, no other label, no arguments.
+  # Not the primary user: coding agents run as that account and can push to
+  # `main`, so being able to start the job as well would give them root. The rule
+  # covers the exact command only: no `-k`, no other label, no arguments.
   security.sudo.extraConfig = ''
-    ${config.system.primaryUser} ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${job.label}
+    ${job.user} ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${job.label}
   '';
 }

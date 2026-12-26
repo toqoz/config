@@ -22,20 +22,23 @@ interface Options {
   sudo?: string;
   ssh?: string;
   previousLog?: string;
+  applied?: string;
 }
 
-function withHost(options: Options, fn: (host: { dir: string; log: string; deploy: () => ReturnType<typeof spawnSync> }) => void) {
+function withHost(options: Options, fn: (host: { dir: string; recorded: string; deploy: () => ReturnType<typeof spawnSync> }) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'deploy-darwin-'));
   const log = join(dir, 'nix-deploy.log');
   const stub = (name: string, body: string) => {
     writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`);
     chmodSync(join(dir, name), 0o755);
   };
-  // `git pull` on the checkout and `git ls-remote` in the job share this stub.
+  const recorded = join(dir, 'revision');
+  // The client, the checkout on the target, and the job all share this stub.
   stub('git', options.git ?? `
     echo "git $*" >>"$STUB_DIR/calls"
     case "$1" in
       ls-remote) printf '${revision}\\trefs/heads/main\\n' ;;
+      --no-pager) echo "0123456 feat: something new" ;;
     esac`);
   stub('darwin-rebuild', options.rebuild ?? 'echo "rebuild $*"');
   stub('sudo', options.sudo ?? `
@@ -49,11 +52,12 @@ function withHost(options: Options, fn: (host: { dir: string; log: string; deplo
   const probe = join(dir, 'TCC.db');
   if (options.fullDiskAccess !== false) writeFileSync(probe, 'SQLite');
   if (options.previousLog !== undefined) writeFileSync(log, options.previousLog);
+  if (options.applied !== undefined) writeFileSync(recorded, `${options.applied}\n`);
   try {
     fn({
       dir,
-      log,
-      deploy: () => spawnSync('bash', [client, 'agent@forge01', label, log, 'src/config'], {
+      recorded,
+      deploy: () => spawnSync('bash', [client, 'deploy@forge01', 'agent@forge01'], {
         encoding: 'utf8',
         timeout: 30_000,
         env: {
@@ -62,6 +66,13 @@ function withHost(options: Options, fn: (host: { dir: string; log: string; deplo
           STUB_DIR: dir,
           JOB: job,
           NIX_DEPLOY_LOG: log,
+          NIX_DEPLOY_REVISION: recorded,
+          DEPLOY_LABEL: label,
+          DEPLOY_LOG: log,
+          DEPLOY_REVISION: recorded,
+          DEPLOY_REPO: 'toqoz/config',
+          DEPLOY_BRANCH: 'main',
+          DEPLOY_CHECKOUT: 'src/config',
           NIX_DEPLOY_REBUILD: join(dir, 'darwin-rebuild'),
           NIX_DEPLOY_FDA_PROBE: probe,
           NIX_DEPLOY_LAUNCHER: '/Library/PrivilegedHelperTools/net.toqoz.nix-deploy',
@@ -77,12 +88,13 @@ function withHost(options: Options, fn: (host: { dir: string; log: string; deplo
 }
 
 test('starts only the job, follows its log, and applies the resolved revision', () => {
-  withHost({ rebuild: 'echo "rebuild $*"; sleep 0.3; echo "activating"' }, ({ dir, deploy }) => {
+  withHost({ rebuild: 'echo "rebuild $*"; sleep 0.3; echo "activating"' }, ({ dir, recorded, deploy }) => {
     const result = deploy();
     assert.equal(result.status, 0, String(result.stderr));
     const lines = String(result.stdout).trimEnd().split('\n');
-    assert.match(lines[0], /^nix-deploy: started /);
-    assert.deepEqual(lines.slice(1), [
+    assert.equal(lines[0], 'No earlier deploy is recorded on deploy@forge01.');
+    assert.match(lines[1], /^nix-deploy: started /);
+    assert.deepEqual(lines.slice(2), [
       `nix-deploy: switching forge01 to toqoz/config@${revision}`,
       `rebuild switch --flake github:toqoz/config/${revision}#forge01`,
       'activating',
@@ -92,16 +104,40 @@ test('starts only the job, follows its log, and applies the resolved revision', 
     assert.deepEqual(calls.filter((line) => line.startsWith('sudo ')), [
       `sudo -n /bin/launchctl kickstart system/${label}`,
     ]);
-    assert.ok(calls.includes('git -C src/config pull --ff-only'));
-    assert.ok(calls.filter((line) => line.startsWith('target ')).every((line) => line === 'target agent@forge01'));
+    // Only the checkout is updated as the account that owns it.
+    assert.equal(calls[calls.indexOf('git -C src/config pull --ff-only') - 1], 'target agent@forge01');
+    assert.equal(calls.filter((line) => line === 'target agent@forge01').length, 1);
+    assert.equal(calls[calls.indexOf(`sudo -n /bin/launchctl kickstart system/${label}`) - 1], 'target deploy@forge01');
+    assert.equal(readFileSync(recorded, 'utf8'), `${revision}\n`);
   });
 });
 
 test('returns the status of a failed switch', () => {
-  withHost({ rebuild: 'echo "error: build failed"; exit 3' }, ({ deploy }) => {
+  withHost({ rebuild: 'echo "error: build failed"; exit 3', applied: 'previous' }, ({ recorded, deploy }) => {
     const result = deploy();
     assert.equal(result.status, 3, String(result.stderr));
+    assert.equal(readFileSync(recorded, 'utf8'), 'previous\n');
     assert.match(String(result.stdout), /error: build failed\nnix-deploy: finished exit=3\n$/);
+  });
+});
+
+test('lists what is new since the recorded revision, and still deploys when it cannot', () => {
+  const applied = 'fedcba9876543210fedcba9876543210fedcba98';
+  withHost({ applied }, ({ dir, deploy }) => {
+    const result = deploy();
+    assert.equal(result.status, 0, String(result.stderr));
+    assert.match(String(result.stdout), /^Changes since the last deploy:\n0123456 feat: something new\nnix-deploy: started /);
+    assert.ok(readFileSync(join(dir, 'calls'), 'utf8').includes(`git --no-pager log --oneline ${applied}..FETCH_HEAD\n`));
+  });
+  const git = `
+    case "$1" in
+      ls-remote) printf '${revision}\\trefs/heads/main\\n' ;;
+      fetch) exit 128 ;;
+    esac`;
+  withHost({ applied, git }, ({ deploy }) => {
+    const result = deploy();
+    assert.equal(result.status, 0, String(result.stderr));
+    assert.match(String(result.stdout), new RegExp(`^Cannot list the changes since ${applied} from this directory\\.\n`));
   });
 });
 
@@ -115,7 +151,7 @@ test('does not mistake the log of the previous deploy for the new one', () => {
   withHost({ previousLog, sudo: 'exit 0' }, ({ deploy }) => {
     const result = deploy();
     assert.equal(result.status, 1);
-    assert.equal(result.stdout, '');
+    assert.doesNotMatch(String(result.stdout), /nix-deploy:/);
     assert.match(String(result.stderr), /no new deploy started/);
   });
 });
@@ -143,7 +179,7 @@ test('deploys with a warning when the checkout cannot be updated', () => {
   withHost({ git }, ({ deploy }) => {
     const result = deploy();
     assert.equal(result.status, 0, String(result.stderr));
-    assert.match(String(result.stderr), /warning: could not update src\/config on agent@forge01/);
+    assert.match(String(result.stderr), /warning: could not update src\/config on agent@forge01;/);
   });
 });
 

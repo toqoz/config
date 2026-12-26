@@ -60,6 +60,11 @@ let
     deny = [
       (bashPrefix [ "sudo" ])
 
+      # Applying main to forge01 is the user's call (AGENTS.md). A guard against
+      # accidents, not a boundary: other spellings get through.
+      (bashPrefix [ "nix" "run" ".#deploy-forge01" ])
+      (bashPrefix [ "ssh" "deploy@forge01" ])
+
       (claudePathPermission "Read" ".env")
       (claudePathPermission "Edit" ".env")
       (claudePathPermission "Read" "*.env")
