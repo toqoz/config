@@ -150,7 +150,7 @@ Repository access の選択を変えて保存する。VMやghaletの設定は変
 
 **ghaletパッケージの更新**では、リポジトリの `darwin/ghalet/lima.yaml` にある
 debのバージョン判定、ファイル名、リリースURL、SHA-256を同じリリースに揃える。
-変更をマージし、forge01で `git pull --ff-only` と `nix run .#switch-forge01` を実行する。
+変更をマージし、remilisで `nix run .#deploy-forge01` を実行する。
 これで `/etc/ghalet/lima.yaml` は更新される。作成済みVMには作成時の定義がコピーされているため、以下の反映も必要になる。
 
 1. GitHubで実行中の長いジョブが終わったことを確認し、ゲスト内で下記の「正常停止」を実施する。

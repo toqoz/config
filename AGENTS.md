@@ -32,6 +32,7 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | Shared agent instructions | `home/agents/AGENTS.md` |
 | Agent skills | `home/agents/skills/<skill-name>/SKILL.md` |
 | ras01 object storage buckets, IAM users, policies | `hosts/ras01/object-storage.nix` (module: `nixos/object-storage/`) |
+| forge01 on-demand deploy job (launchd, `deploy` account, Full Disk Access launcher) | `darwin/deploy/` (scripts: `scripts/nix-deploy-run.sh`, `scripts/deploy-darwin.sh`) |
 | forge01 GitHub Actions runner VM (Lima template, ghalet version) | `darwin/ghalet/` (operations: `darwin/ghalet/README.md`) |
 
 ## Workspace Context
@@ -42,8 +43,10 @@ Inspect the working tree first and preserve unrelated changes.
 
 Run builds and checks directly through the agent's command tool; no tmux
 session is required. `nix run .#build-<host>` builds without activating.
-Leave `nix run .#switch-<host>` to the user: it changes the live machine
-and should be run from `main` after changes are committed or merged.
+Leave `nix run .#switch-<host>` and `nix run .#deploy-<host>` to the user: they
+change a live machine. Switch should be run from `main` after changes are
+committed or merged; deploy applies whatever GitHub's `main` holds. The same
+goes for starting the `net.toqoz.nix-deploy` launchd job on forge01.
 
 ## Pre-commit Gate
 

@@ -59,6 +59,9 @@ let
   zprofile = forgeHome.home.file.".config/zsh/.zprofile".text;
   repoLink = home: source: target:
     toString source == toString (home.lib.file.mkOutOfStoreSymlink "${home.my.repoPath}/${target}");
+  deployJob = import ../darwin/deploy/job.nix;
+  deployDaemon = forge.launchd.daemons.nix-deploy.serviceConfig;
+  deployPlist = forge.environment.launchDaemons."${deployJob.label}.plist".text;
   forgeSkills = forgeHome.programs.agent-skills;
   remilisSkills = remilisHome.programs.agent-skills;
 in
@@ -372,6 +375,20 @@ assert lib.assertMsg (
   && lib.hasInfix "0.0.0.0:43180:4318" forgeHome.my.quotaDashboard.stack.composeText
   && lib.hasInfix "GF_SERVER_ROOT_URL=https://forge01.tail99f21.ts.net:3370/" forgeHome.my.quotaDashboard.stack.composeText
 ) "both hosts must collect quotas as a persistent gui-domain service, and only forge01 may host the aggregation stack and publish Grafana over tailnet HTTPS";
+assert lib.assertMsg (
+  deployDaemon.ProgramArguments == [ deployJob.launcher ]
+  && !(lib.hasInfix "/nix/store" deployPlist)
+  && lib.all (key: !(lib.hasInfix "<key>${key}</key>" deployPlist))
+    [ "RunAtLoad" "KeepAlive" "StartInterval" "StartCalendarInterval" "WatchPaths" ]
+  && !(remilis.launchd.daemons ? nix-deploy)
+) "the forge01 deploy job must run only on demand, and its plist must not change between generations or nix-darwin stops the job during its own activation";
+assert lib.assertMsg (
+  let
+    rules = builtins.filter (lib.hasInfix "launchctl") (lib.splitString "\n" forge.security.sudo.extraConfig);
+  in
+  rules == [ "deploy ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${deployJob.label}" ]
+  && deployJob.user != forge.system.primaryUser
+) "only the deploy account may start the deploy job; the account that runs coding agents can push to main, so it must not";
 pkgs.runCommand "forge01-contract" { } ''
   touch "$out"
 ''

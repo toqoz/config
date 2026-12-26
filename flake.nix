@@ -79,6 +79,24 @@
           '';
         };
 
+      # Start the on-demand switch job of a host that imports darwin/deploy, from
+      # another Mac. Unlike `switch-<host>`, it applies GitHub's main.
+      mkDeployCommand = host:
+        let
+          job = import ./darwin/deploy/job.nix;
+          inherit (import (./hosts + "/${host}")) username;
+        in
+        pkgs.writeShellApplication {
+          name = "deploy-${host}";
+          runtimeInputs = [ pkgs.bash pkgs.git ];
+          text = ''
+            export DEPLOY_LABEL=${job.label} DEPLOY_LOG=${job.log} DEPLOY_REVISION=${job.revision}
+            export DEPLOY_REPO=${job.repo} DEPLOY_BRANCH=${job.branch}
+            export DEPLOY_CHECKOUT=src/github.com/ToQoz/config
+            exec bash ${./scripts/deploy-darwin.sh} ${job.user}@${host} ${username}@${host}
+          '';
+        };
+
       buildRas01 = commandPkgs: commandPkgs.writeShellApplication {
         name = "build-ras01";
         runtimeInputs = [ commandPkgs.git ];
@@ -233,6 +251,10 @@
         build-ras01 = {
           type = "app";
           program = "${buildRas01 pkgs}/bin/build-ras01";
+        };
+        deploy-forge01 = {
+          type = "app";
+          program = "${mkDeployCommand "forge01"}/bin/deploy-forge01";
         };
         gc = {
           type = "app";
