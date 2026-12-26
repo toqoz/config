@@ -15,7 +15,10 @@ let
       allowedReferences = [ ];
     }
     ''
-      $CC -O2 -Wall -Wextra -Werror -o "$out" ${./launcher.c}
+      # The linker puts the output file name in the code signature. Link under a
+      # fixed name, or the signature refers to this store path.
+      $CC -O2 -Wall -Wextra -Werror -o ${job.label} ${./launcher.c}
+      mv ${job.label} "$out"
     '';
 in
 {
