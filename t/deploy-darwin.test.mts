@@ -11,10 +11,12 @@ import { test } from 'node:test';
 
 const client = fileURLToPath(new URL('../scripts/deploy-darwin.sh', import.meta.url));
 const job = fileURLToPath(new URL('../scripts/nix-deploy-run.sh', import.meta.url));
+const launcher = fileURLToPath(new URL('../darwin/deploy/launcher.c', import.meta.url));
 const label = 'net.toqoz.nix-deploy';
 const revision = '0123456789abcdef0123456789abcdef01234567';
 
 interface Options {
+  fullDiskAccess?: boolean;
   rebuild?: string;
   git?: string;
   sudo?: string;
@@ -44,6 +46,8 @@ function withHost(options: Options, fn: (host: { dir: string; log: string; deplo
     echo "target $1" >>"$STUB_DIR/calls"
     shift
     exec bash -c "$*"`);
+  const probe = join(dir, 'TCC.db');
+  if (options.fullDiskAccess !== false) writeFileSync(probe, 'SQLite');
   if (options.previousLog !== undefined) writeFileSync(log, options.previousLog);
   try {
     fn({
@@ -59,6 +63,8 @@ function withHost(options: Options, fn: (host: { dir: string; log: string; deplo
           JOB: job,
           NIX_DEPLOY_LOG: log,
           NIX_DEPLOY_REBUILD: join(dir, 'darwin-rebuild'),
+          NIX_DEPLOY_FDA_PROBE: probe,
+          NIX_DEPLOY_LAUNCHER: '/Library/PrivilegedHelperTools/net.toqoz.nix-deploy',
           DEPLOY_INTERVAL: '0.1',
           DEPLOY_START_TIMEOUT: '2',
           DEPLOY_TIMEOUT: '10',
@@ -149,6 +155,34 @@ test('does not switch when the branch cannot be resolved', () => {
     assert.match(String(result.stdout), /could not resolve main of toqoz\/config\nnix-deploy: finished exit=1\n$/);
     assert.equal(existsSync(join(dir, 'rebuilt')), false);
   });
+});
+
+test('does not switch without Full Disk Access, and says what to approve', () => {
+  withHost({ fullDiskAccess: false, rebuild: 'touch "$STUB_DIR/rebuilt"' }, ({ dir, deploy }) => {
+    const result = deploy();
+    assert.equal(result.status, 1);
+    assert.match(
+      String(result.stdout),
+      /Full Disk Access and add \/Library\/PrivilegedHelperTools\/net\.toqoz\.nix-deploy\nnix-deploy: finished exit=1\n$/,
+    );
+    assert.equal(existsSync(join(dir, 'rebuilt')), false);
+  });
+});
+
+test('the launcher stays the parent of the job and returns its status', { skip: spawnSync('cc', ['--version']).status !== 0 }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nix-deploy-launcher-'));
+  try {
+    const run = join(dir, 'run');
+    const binary = join(dir, 'launcher');
+    writeFileSync(run, 'ps -o comm= -p "$PPID"\nexit 7\n');
+    const build = spawnSync('cc', ['-Wall', '-Wextra', '-Werror', `-DNIX_DEPLOY_RUN="${run}"`, '-o', binary, launcher], { encoding: 'utf8' });
+    assert.equal(build.status, 0, build.stderr);
+    const result = spawnSync(binary, ['ignored'], { encoding: 'utf8' });
+    assert.equal(result.status, 7, result.stderr);
+    assert.match(result.stdout, /launcher\n$/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('stops before starting the job when the target is unreachable', () => {

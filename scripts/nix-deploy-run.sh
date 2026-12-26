@@ -26,6 +26,14 @@ status=1
 trap 'echo "nix-deploy: finished exit=$status"' EXIT
 echo "nix-deploy: started $(date -u +%Y-%m-%dT%H:%M:%SZ) pid=$$"
 
+# Without Full Disk Access the activation would fail half way, at the first app
+# bundle it may not modify. Only programs with that access can read this file.
+if ! head -c 1 "${NIX_DEPLOY_FDA_PROBE:-/Library/Application Support/com.apple.TCC/TCC.db}" >/dev/null; then
+  echo "nix-deploy: no Full Disk Access. On this Mac's screen, open System Settings >"
+  echo "nix-deploy: Privacy & Security > Full Disk Access and add ${NIX_DEPLOY_LAUNCHER:-the launcher}"
+  exit 1
+fi
+
 # Resolve the branch once, so the log names the exact revision and Nix cannot
 # reuse a cached, older tip.
 revision=$(GIT_TERMINAL_PROMPT=0 "$git" ls-remote --exit-code \

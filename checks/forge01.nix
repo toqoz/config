@@ -376,7 +376,7 @@ assert lib.assertMsg (
   && lib.hasInfix "GF_SERVER_ROOT_URL=https://forge01.tail99f21.ts.net:3370/" forgeHome.my.quotaDashboard.stack.composeText
 ) "both hosts must collect quotas as a persistent gui-domain service, and only forge01 may host the aggregation stack and publish Grafana over tailnet HTTPS";
 assert lib.assertMsg (
-  deployDaemon.ProgramArguments == [ "/bin/bash" "/etc/nix-deploy/run" ]
+  deployDaemon.ProgramArguments == [ deployJob.launcher ]
   && !(lib.hasInfix "/nix/store" deployPlist)
   && lib.all (key: !(lib.hasInfix "<key>${key}</key>" deployPlist))
     [ "RunAtLoad" "KeepAlive" "StartInterval" "StartCalendarInterval" "WatchPaths" ]
@@ -387,21 +387,6 @@ assert lib.assertMsg (
     "agent ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${deployJob.label}"
     (lib.splitString "\n" forge.security.sudo.extraConfig)
 ) "agent must be able to start the deploy job, and only that exact command";
-assert lib.assertMsg (
-  !(forgeHome.home.activation ? checkAppManagementPermission)
-  && !(forgeHome.home.activation ? copyApps)
-  && !forge.homebrew.onActivation.upgrade
-  && remilisHome.home.activation ? copyApps
-  && remilis.homebrew.onActivation.upgrade
-) "forge01 activation must not modify app bundles, which macOS refuses outside a GUI session";
 pkgs.runCommand "forge01-contract" { } ''
-  # nix-darwin copies these into /Applications/Nix Apps and aborts when macOS
-  # denies the write, as it does over SSH and under launchd.
-  apps=${forge.system.build.applications}/Applications
-  if [ -d "$apps" ] && [ -n "$(ls -A "$apps")" ]; then
-    echo "forge01 environment.systemPackages must not contain apps:" >&2
-    ls -A "$apps" >&2
-    exit 1
-  fi
   touch "$out"
 ''
