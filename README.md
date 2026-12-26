@@ -97,17 +97,34 @@ available on `aarch64-linux`.
 
 ## Update
 
-From the checkout on the target Mac, run `git pull --ff-only`, then the same `switch-<host>` command.
-Push integrated changes before updating another Mac. Its checkout must be on `main` with no local changes.
+| App | Run on | Applies | Use for |
+| --- | ------ | ------- | ------- |
+| `build-<host>` | Either Mac | Nothing; it only builds this checkout | Checking a change |
+| `switch-<host>` | The target Mac | This checkout, with sudo | remilis, first activations, and the forge01 changes listed below |
+| `deploy-forge01` | remilis | GitHub's `main`, without a password | Routine forge01 updates |
 
-For forge01 over SSH:
+For remilis, run `git pull --ff-only` in its checkout, then `nix run .#switch-remilis`.
+
+For forge01, push integrated changes, then run on remilis:
 
 ```sh
-	ssh -t agent@forge01 'cd ~/src/github.com/ToQoz/config && git pull --ff-only && nix run .#switch-forge01'
+	nix run .#deploy-forge01
 ```
 
-The command runs on forge01. `-t` allows the remote sudo password prompt.
-Use an IP address or SSH alias if `forge01` does not resolve.
+It fast-forwards the checkout on forge01, which some settings link into, starts the launchd job
+`net.toqoz.nix-deploy` there, and prints the job's log until the switch ends.
+The job keeps running if the connection drops; its log is `/var/log/nix-deploy.log` on forge01.
+If the checkout is not on a clean `main`, the deploy continues with a warning and the linked settings stay as they are.
+
+macOS refuses to modify app bundles outside a GUI session, so forge01 activations leave them alone:
+Home Manager does not copy apps to `~/Applications`, and Brew does not upgrade packages.
+Run `git pull --ff-only` and `nix run .#switch-forge01` in a terminal on forge01's screen (Screen Sharing works) for:
+
+- the first activation that installs the deploy job
+- a change to the job's launchd settings in [darwin/deploy](darwin/deploy/default.nix)
+- removing a cask
+
+Background: [docs/decisions/006-forge01-launchd-deploy.md](docs/decisions/006-forge01-launchd-deploy.md).
 
 ## Clean up
 
@@ -171,7 +188,7 @@ Moving an existing Claude Code login into the Keychain requires `/logout`, which
 | External skills | `flake.lock` | Update the skill inputs selected in [flake.nix](flake.nix). Switch deploys the selected revisions. |
 | Locally packaged releases | Definitions below | Update versions or revisions and fetch hashes together. |
 | asdf runtimes | [home/asdf/.tool-versions](home/asdf/.tool-versions) | Change the pins here, then run `asdf install` on each host. |
-| Homebrew formulae and casks | Homebrew metadata | Switch upgrades Brew-managed packages. App-managed updates are listed below. |
+| Homebrew formulae and casks | Homebrew metadata | Switch upgrades Brew-managed packages on remilis; forge01 needs a manual `brew upgrade`. App-managed updates are listed below. |
 
 `t/readme-inventory.test.mts` compares these tables with the configuration:
 a new locally built package, Homebrew declaration, or flake input without a
@@ -207,7 +224,7 @@ Skill selection and local adaptations live in
 
 For changes in this repository, build each affected host, run `nix flake check`
 and `node --test t/*.test.mts`, then commit. Apply committed changes from `main`
-with `switch-<host>` on each Mac.
+with `switch-remilis` and `deploy-forge01`.
 
 Some updates require work outside this repository:
 
@@ -241,12 +258,13 @@ Unless noted below, these packages have no configured app self-update path.
 
 ### Homebrew
 
-[Switch](darwin/homebrew.nix) refreshes Brew metadata and upgrades packages.
+On remilis, [switch](darwin/homebrew.nix) refreshes Brew metadata and upgrades packages.
+On forge01 it only installs missing packages; run `brew upgrade` in a terminal on its screen.
 Casks with `auto_updates true` use their app updater and are skipped by Brew.
 
 | Update path | Packages |
 | ----------- | -------- |
-| Brew on switch | Formulas `lima` (forge01 only), `mas`, `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
+| Brew, as described above | Formulas `lima` (forge01 only), `mas`, `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
 | App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `gyorgysh/keepresso/keepresso` (custom tap), `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `rex-app`, `zed` |
 | App Store | `Xcode` (`masApps`) |
 

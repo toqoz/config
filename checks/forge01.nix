@@ -59,6 +59,9 @@ let
   zprofile = forgeHome.home.file.".config/zsh/.zprofile".text;
   repoLink = home: source: target:
     toString source == toString (home.lib.file.mkOutOfStoreSymlink "${home.my.repoPath}/${target}");
+  deployJob = import ../darwin/deploy/job.nix;
+  deployDaemon = forge.launchd.daemons.nix-deploy.serviceConfig;
+  deployPlist = forge.environment.launchDaemons."${deployJob.label}.plist".text;
   forgeSkills = forgeHome.programs.agent-skills;
   remilisSkills = remilisHome.programs.agent-skills;
 in
@@ -372,6 +375,33 @@ assert lib.assertMsg (
   && lib.hasInfix "0.0.0.0:43180:4318" forgeHome.my.quotaDashboard.stack.composeText
   && lib.hasInfix "GF_SERVER_ROOT_URL=https://forge01.tail99f21.ts.net:3370/" forgeHome.my.quotaDashboard.stack.composeText
 ) "both hosts must collect quotas as a persistent gui-domain service, and only forge01 may host the aggregation stack and publish Grafana over tailnet HTTPS";
+assert lib.assertMsg (
+  deployDaemon.ProgramArguments == [ "/bin/bash" "/etc/nix-deploy/run" ]
+  && !(lib.hasInfix "/nix/store" deployPlist)
+  && lib.all (key: !(lib.hasInfix "<key>${key}</key>" deployPlist))
+    [ "RunAtLoad" "KeepAlive" "StartInterval" "StartCalendarInterval" "WatchPaths" ]
+  && !(remilis.launchd.daemons ? nix-deploy)
+) "the forge01 deploy job must run only on demand, and its plist must not change between generations or nix-darwin stops the job during its own activation";
+assert lib.assertMsg (
+  lib.elem
+    "agent ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${deployJob.label}"
+    (lib.splitString "\n" forge.security.sudo.extraConfig)
+) "agent must be able to start the deploy job, and only that exact command";
+assert lib.assertMsg (
+  !(forgeHome.home.activation ? checkAppManagementPermission)
+  && !(forgeHome.home.activation ? copyApps)
+  && !forge.homebrew.onActivation.upgrade
+  && remilisHome.home.activation ? copyApps
+  && remilis.homebrew.onActivation.upgrade
+) "forge01 activation must not modify app bundles, which macOS refuses outside a GUI session";
 pkgs.runCommand "forge01-contract" { } ''
+  # nix-darwin copies these into /Applications/Nix Apps and aborts when macOS
+  # denies the write, as it does over SSH and under launchd.
+  apps=${forge.system.build.applications}/Applications
+  if [ -d "$apps" ] && [ -n "$(ls -A "$apps")" ]; then
+    echo "forge01 environment.systemPackages must not contain apps:" >&2
+    ls -A "$apps" >&2
+    exit 1
+  fi
   touch "$out"
 ''
