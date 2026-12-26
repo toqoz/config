@@ -1,0 +1,69 @@
+# gh and git on a machine where agents share the owner's GitHub accounts: both
+# go through Claw Patrol on ras01, which holds the tokens and applies the rules
+# in hosts/ras01/clawpatrol/gateway.hcl. See docs/decisions/007.
+#
+# Importing this changes nothing until `clawpatrol join` has written its files;
+# the scripts then switch over by themselves.
+{ config, lib, pkgs, ... }:
+let
+  port = "3781";
+  stateDir = "${config.xdg.stateHome}/github-gateway";
+
+  script = name: file: values: pkgs.writeShellApplication {
+    inherit name;
+    text = lib.replaceStrings
+      (map (key: "@${key}@") (lib.attrNames values))
+      (lib.attrValues values)
+      (builtins.readFile file);
+  };
+
+  gh = script "gh" ./gh.sh {
+    inherit port;
+    gh = lib.getExe pkgs.gh;
+    git = lib.getExe pkgs.git;
+  };
+  git = script "git" ./git.sh { git = lib.getExe pkgs.git; };
+  tunnel = script "github-gateway-tunnel" ./tunnel.sh {
+    inherit port;
+    cacert = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+    wireproxy = lib.getExe pkgs.wireproxy;
+  };
+in
+{
+  # Only `clawpatrol join` is used here. The Mac app's Network Extension would
+  # take over every UDP flow of the machine, Tailscale's included.
+  home.packages = [ (pkgs.callPackage ../../packages/clawpatrol.nix { }) ];
+
+  # Keeps gh's completions and manual pages next to the wrapper.
+  programs.gh.package = pkgs.symlinkJoin {
+    name = "gh-github-gateway-${pkgs.gh.version}";
+    paths = [ pkgs.gh ];
+    postBuild = ''
+      rm "$out/bin/gh"
+      ln -s ${lib.getExe gh} "$out/bin/gh"
+    '';
+    inherit (pkgs.gh) version;
+    meta.mainProgram = "gh";
+  };
+
+  programs.git = {
+    package = lib.mkForce (import ../git-shared.nix { inherit pkgs git; }).package;
+    # Git skips a missing include, so this waits for the join as well.
+    includes = [{ path = "${stateDir}/gitconfig"; }];
+  };
+
+  launchd.agents.github-gateway = {
+    enable = true;
+    config = {
+      ProgramArguments = [ (lib.getExe tunnel) ];
+      EnvironmentVariables.HOME = config.home.homeDirectory;
+      RunAtLoad = true;
+      # Runs while joined, and starts when `clawpatrol join` writes the file.
+      KeepAlive.PathState."${config.home.homeDirectory}/.config/clawpatrol/wg.conf" = true;
+      ThrottleInterval = 10;
+      ProcessType = "Background";
+      StandardOutPath = "/dev/null";
+      StandardErrorPath = "/dev/null";
+    };
+  };
+}

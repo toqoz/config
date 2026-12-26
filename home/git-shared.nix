@@ -1,7 +1,8 @@
 # Git configuration and the `git` wrapper shared by every host: the Home Manager
 # profile on darwin and the NixOS host ras01, which has no Home Manager. Both
 # hosts use direnv-managed per-repo Git identities, so both need the wrapper.
-{ pkgs }:
+# `git` is what the wrapper runs; home/github-gateway passes its own.
+{ pkgs, git ? pkgs.git }:
 {
   # Keep global ignores minimal — repo-specific rules belong in .gitignore
   ignores = [
@@ -77,7 +78,7 @@
   # target repo. Route -C invocations through `direnv exec <repo>` so Git sees
   # the environment that belongs to the repository it is operating on.
   package = pkgs.writeShellScriptBin "git" ''
-    real_git=${pkgs.git}/bin/git
+    real_git=${git}/bin/git
 
     if [ -n "''${GIT_WRAPPER_NO_DIRENV:-}" ]; then
       exec "$real_git" "$@"
