@@ -84,6 +84,7 @@
       mkDeployCommand = host:
         let
           job = import ./darwin/deploy/job.nix;
+          inherit (self.darwinConfigurations.${host}.config.my.nixDeploy) user;
           inherit (import (./hosts + "/${host}")) username;
         in
         pkgs.writeShellApplication {
@@ -93,7 +94,29 @@
             export DEPLOY_LABEL=${job.label} DEPLOY_LOG=${job.log} DEPLOY_REVISION=${job.revision}
             export DEPLOY_REPO=${job.repo} DEPLOY_BRANCH=${job.branch}
             export DEPLOY_CHECKOUT=src/github.com/ToQoz/config
-            exec bash ${./scripts/deploy-darwin.sh} ${job.user}@${host} ${username}@${host}
+            exec bash ${./scripts/deploy-darwin.sh} ${user}@${host} ${username}@${host}
+          '';
+        };
+
+      # Start the on-demand switch job of this Mac, which runs it under launchd
+      # as root. The kickstart itself needs sudo, so it asks the account for
+      # Touch ID or its password.
+      mkLocalDeployCommand = host:
+        let
+          job = import ./darwin/deploy/job.nix;
+        in
+        pkgs.writeShellApplication {
+          name = "deploy-${host}";
+          runtimeInputs = [ pkgs.bash pkgs.git pkgs.coreutils ];
+          text = ''
+            if [ "$(hostname -s)" != "${host}" ]; then
+              echo "deploy-${host} starts the job on ${host}; run it there" >&2
+              exit 1
+            fi
+            repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+            export DEPLOY_LABEL=${job.label} DEPLOY_LOG=${job.log} DEPLOY_REVISION=${job.revision}
+            export DEPLOY_REPO=${job.repo} DEPLOY_BRANCH=${job.branch}
+            exec bash ${./scripts/deploy-local.sh} "$repo_root"
           '';
         };
 
@@ -255,6 +278,10 @@
         deploy-forge01 = {
           type = "app";
           program = "${mkDeployCommand "forge01"}/bin/deploy-forge01";
+        };
+        deploy-remilis = {
+          type = "app";
+          program = "${mkLocalDeployCommand "remilis"}/bin/deploy-remilis";
         };
         gc = {
           type = "app";

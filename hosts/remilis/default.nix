@@ -21,6 +21,7 @@
       ../../darwin/apps/safari.nix
       ../../darwin/apps/zed.nix
       ../../darwin/agent-instructions.nix
+      ../../darwin/deploy
       ../../darwin/fonts.nix
       ../../darwin/spotlight.nix
       ../../darwin/system.nix
@@ -30,6 +31,15 @@
     system.stateVersion = 6;
 
     system.startup.chime = false;
+
+    # The job is started by this account itself, with sudo. `passwordless` stays
+    # off: agents run as the same account, so a passwordless rule would hand
+    # them root.
+    my.nixDeploy = {
+      host = "remilis";
+      user = "toqoz";
+      passwordless = false;
+    };
   };
 
   homeModule = { config, lib, ... }:

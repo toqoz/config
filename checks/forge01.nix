@@ -60,8 +60,12 @@ let
   repoLink = home: source: target:
     toString source == toString (home.lib.file.mkOutOfStoreSymlink "${home.my.repoPath}/${target}");
   deployJob = import ../darwin/deploy/job.nix;
-  deployDaemon = forge.launchd.daemons.nix-deploy.serviceConfig;
-  deployPlist = forge.environment.launchDaemons."${deployJob.label}.plist".text;
+  deployDaemon = config: config.launchd.daemons.nix-deploy.serviceConfig;
+  deployPlist = config: config.environment.launchDaemons."${deployJob.label}.plist".text;
+  launchctlRules = config:
+    builtins.filter (lib.hasInfix "launchctl") (lib.splitString "\n" config.security.sudo.extraConfig);
+  forgeDeploy = forge.my.nixDeploy;
+  remilisDeploy = remilis.my.nixDeploy;
   forgeSkills = forgeHome.programs.agent-skills;
   remilisSkills = remilisHome.programs.agent-skills;
 in
@@ -376,19 +380,26 @@ assert lib.assertMsg (
   && lib.hasInfix "GF_SERVER_ROOT_URL=https://forge01.tail99f21.ts.net:3370/" forgeHome.my.quotaDashboard.stack.composeText
 ) "both hosts must collect quotas as a persistent gui-domain service, and only forge01 may host the aggregation stack and publish Grafana over tailnet HTTPS";
 assert lib.assertMsg (
-  deployDaemon.ProgramArguments == [ deployJob.launcher ]
-  && !(lib.hasInfix "/nix/store" deployPlist)
-  && lib.all (key: !(lib.hasInfix "<key>${key}</key>" deployPlist))
-    [ "RunAtLoad" "KeepAlive" "StartInterval" "StartCalendarInterval" "WatchPaths" ]
-  && !(remilis.launchd.daemons ? nix-deploy)
-) "the forge01 deploy job must run only on demand, and its plist must not change between generations or nix-darwin stops the job during its own activation";
+  lib.all (config:
+    (deployDaemon config).ProgramArguments == [ deployJob.launcher ]
+    && !(lib.hasInfix "/nix/store" (deployPlist config))
+    && lib.all (key: !(lib.hasInfix "<key>${key}</key>" (deployPlist config)))
+      [ "RunAtLoad" "KeepAlive" "StartInterval" "StartCalendarInterval" "WatchPaths" ])
+    [ forge remilis ]
+) "both hosts' deploy jobs must run only on demand, and their plists must not change between generations or nix-darwin stops the job during its own activation";
 assert lib.assertMsg (
-  let
-    rules = builtins.filter (lib.hasInfix "launchctl") (lib.splitString "\n" forge.security.sudo.extraConfig);
-  in
-  rules == [ "deploy ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${deployJob.label}" ]
-  && deployJob.user != forge.system.primaryUser
-) "only the deploy account may start the deploy job; the account that runs coding agents can push to main, so it must not";
+  forgeDeploy.user == "deploy"
+  && forgeDeploy.host == "forge01"
+  && forgeDeploy.passwordless
+  && forgeDeploy.user != forge.system.primaryUser
+  && launchctlRules forge == [ "deploy ALL=(root) NOPASSWD: /bin/launchctl kickstart system/${deployJob.label}" ]
+) "only the deploy account may start forge01's deploy job; the account that runs coding agents can push to main, so it must not";
+assert lib.assertMsg (
+  remilisDeploy.user == remilis.system.primaryUser
+  && remilisDeploy.host == "remilis"
+  && !remilisDeploy.passwordless
+  && launchctlRules remilis == [ ]
+) "remilis must start its deploy job through sudo, not a passwordless rule: agents run as the primary user, so the rule would hand them root";
 pkgs.runCommand "forge01-contract" { } ''
   touch "$out"
 ''
