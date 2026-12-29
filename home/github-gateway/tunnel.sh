@@ -36,8 +36,6 @@ cat >"$state/gitconfig.new" <<CONFIG
 [http "https://github.com/"]
 	proxy = http://127.0.0.1:@port@
 	sslCAInfo = $state/ca-bundle.crt
-[credential "https://github.com"]
-	useHttpPath = true
 CONFIG
 mv -f "$state/gitconfig.new" "$state/gitconfig"
 

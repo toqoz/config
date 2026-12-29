@@ -1,6 +1,6 @@
 # gh and git through Claw Patrol on harbor01, which holds the GitHub tokens and
 # applies the rules in hosts/harbor01/clawpatrol/gateway.hcl. Nothing here is
-# specific to a machine. See docs/decisions/008.
+# specific to a machine. See docs/decisions/009.
 #
 # Importing this changes nothing until `clawpatrol join` has written its files;
 # the scripts then switch over by themselves.
@@ -16,10 +16,9 @@ let
       (builtins.readFile file);
   };
 
-  gh = script "gh" ./gh.sh {
+  gh = script "github-gateway-gh" ./gh.sh {
     inherit port;
     gh = lib.getExe pkgs.gh;
-    git = lib.getExe pkgs.git;
   };
   git = script "git" ./git.sh { git = lib.getExe pkgs.git; };
   tunnel = script "github-gateway-tunnel" ./tunnel.sh {
@@ -33,20 +32,20 @@ in
   # take over every UDP flow of the machine, Tailscale's included.
   home.packages = [ (pkgs.callPackage ../../packages/clawpatrol.nix { }) ];
 
-  # Keeps gh's completions and manual pages next to the wrapper.
-  programs.gh.package = pkgs.symlinkJoin {
-    name = "gh-github-gateway-${pkgs.gh.version}";
-    paths = [ pkgs.gh ];
-    postBuild = ''
-      rm "$out/bin/gh"
-      ln -s ${lib.getExe gh} "$out/bin/gh"
-    '';
-    inherit (pkgs.gh) version;
-    meta.mainProgram = "gh";
-  };
+  # home/git-identities chooses the account; this only swaps its credentials.
+  my.gitIdentities.gh = lib.getExe gh;
 
   programs.git = {
-    package = lib.mkForce (import ../git-shared.nix { inherit pkgs git; }).package;
+    package = pkgs.symlinkJoin {
+      name = "git-github-gateway-${pkgs.git.version}";
+      paths = [ pkgs.git ];
+      postBuild = ''
+        rm "$out/bin/git"
+        ln -s ${lib.getExe git} "$out/bin/git"
+      '';
+      inherit (pkgs.git) version;
+      meta.mainProgram = "git";
+    };
     # Git skips a missing include, so this waits for the join as well. The path
     # names no home directory, which keeps the file the same on every host.
     includes = [{ path = "~/.local/state/github-gateway/gitconfig"; }];

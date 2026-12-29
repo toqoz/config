@@ -1,6 +1,6 @@
 # GitHub ゲートウェイ（Claw Patrol）
 
-remilis と forge01 の gh と git は、harbor01 のゲートウェイを通って GitHub につながる。背景は [ADR 008](../../../docs/decisions/008-github-gateway.md)、ルールは [gateway.hcl](gateway.hcl) にある。
+remilis と forge01 の gh と git は、harbor01 のゲートウェイを通って GitHub につながる。背景は [ADR 009](../../../docs/decisions/009-github-gateway.md)、ルールは [gateway.hcl](gateway.hcl) にある。
 
 ルールは profile ごとに決まる。profile の名前はマシン名と同じで、join を承認するときに選ぶ。
 
@@ -84,7 +84,7 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 - マシンを増やすときは、`gateway.hcl` に endpoint、credential、profile を 1 組足し、使うルールの `endpoints` に加える。ダッシュボードで credential を接続する。
 - 条件が重なるルールには `priority` を付ける。同じ優先順位だと、どれが効くかが実行のたびに変わる。
 - アカウントの番号は、`~/.config/nix-contexts` に出てくる順で決まる。`git.sops.yaml` の順番を変えたら、credential も接続し直す。
-- リポジトリの外で gh を使うときは、`-R OWNER/REPO` か `GITHUB_GATEWAY_IDENTITY=<organization>` でアカウントを指定する。
+- リポジトリの外で gh を使うときは、`-R OWNER/REPO` か `GITHUB_IDENTITY=<organization>` でアカウントを指定する。
 - ダッシュボードのパスワードを変えるには、`/var/lib/clawpatrol/dashboard-password` を書き換えて `clawpatrol` を再起動する。
 - ゲートウェイを更新するときは、[packages/clawpatrol.nix](../../../packages/clawpatrol.nix) のバージョンとハッシュを一緒に変える。
 

@@ -1,8 +1,8 @@
-# 008. GitHub への接続を harbor01 の Claw Patrol に通す
+# 009. GitHub への接続を harbor01 の Claw Patrol に通す
 
 - Status: Accepted（リポジトリ側の設定のみ。harbor01、remilis、forge01 への適用は未実施）
 - Date: 2026-12-29
-- 関連: [hosts/harbor01/clawpatrol](../../hosts/harbor01/clawpatrol/README.md), [nixos/clawpatrol](../../nixos/clawpatrol/default.nix), [home/github-gateway](../../home/github-gateway/default.nix), [006](006-forge01-launchd-deploy.md), [007](007-remilis-launchd-deploy.md)
+- 関連: [hosts/harbor01/clawpatrol](../../hosts/harbor01/clawpatrol/README.md), [nixos/clawpatrol](../../nixos/clawpatrol/default.nix), [home/github-gateway](../../home/github-gateway/default.nix), [006](006-forge01-launchd-deploy.md), [007](007-remilis-launchd-deploy.md), [008](008-github-account-by-remote.md)
 
 ## Context
 
@@ -11,7 +11,7 @@
 - **ログインキーチェーンに頼らない。** macOS の gh はトークンをログインキーチェーンに置いている。SSH で入ると読めないことがあり、そのときは gh が使えない。
 - **GitHub へのアクセス制御をコードで書く。** 何をしてよいかを、リポジトリと操作ごとのルールとして書き、テストできるようにしたい。OAuth トークンのスコープはリポジトリごとに分けられない。AI エージェントは本人と同じ GitHub アカウントを使うので、GitHub 側の設定でも分けられない。
 
-アカウントの切り替えは、今は direnv に頼っている。
+どのアカウントを使うかは、[008](008-github-account-by-remote.md) の仕組みがリポジトリの remote から決める。
 
 ## Decision
 
@@ -21,7 +21,7 @@
   - `toqoz/config` の `main` の変更は、forge01 では承認を待つ。remilis と forge01 が root で適用するため。remilis ではそのまま通す。本人が普段から push しており、エージェントも同じ macOS アカウントで動くので、承認を挟んでも境界にならない。
   - 承認の対象かどうかをルールが読み取れない形の操作は拒否する。
   - ほかの操作は止めない。
-- クライアントは `home/base.nix` に入れ、remilis と forge01 で同じものを使う。アカウントはラッパーが、コマンドで指定されたリポジトリ、次にカレントディレクトリの remote から決める。番号は GitHub アカウントの番号で、`~/.config/nix-contexts` に出てくる順に数える。複数の organization が同じアカウントを使うため。
+- クライアントは `home/base.nix` に入れ、remilis と forge01 で同じものを使う。アカウントは 008 の wrapper が決め、ここではその資格情報を差し替えるだけにする。番号は GitHub アカウントの番号で、`~/.config/nix-contexts` に出てくる順に数える。複数の organization が同じアカウントを使うため。
 - ゲートウェイへの接続には、ユーザー空間の WireGuard クライアント wireproxy を使う。ループバックの HTTP プロキシになるだけで、root もシステム拡張も要らない。
 - マシンごとに `clawpatrol join` するまで、gh と git は今までどおり動く。
 
@@ -39,7 +39,6 @@
 - `toqoz/config` に 16 MiB を超える push をすると、ルールが中身を確かめられず、ブランチでも拒否する。
 - `gh auth token` の値で GitHub に直接つなぐツール（T3 Code の PR 表示など）は、参加したマシンでは使えなくなる。
 - ルールは GitHub の書き込み経路をすべて塞いだ証明ではない。ブランチの GitHub Actions は自分のトークンで `main` を変えられるので、`toqoz/config` では Actions を無効にする。
-- direnv も当面残す（コミットの名前とメールアドレスを設定しているため）。
 - 参加できるのは macOS のマシンだけ。Linux のマシンでは launchd の部分を systemd で書き足す必要がある。
 
 ## 採用しなかった案

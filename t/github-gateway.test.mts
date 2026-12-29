@@ -1,9 +1,8 @@
-// Contracts of the gh and git wrappers in home/github-gateway:
+// Contracts of the gateway client in home/github-gateway, behind the account
+// selection of home/git-identities:
 // - nothing changes until the machine has joined the gateway;
-// - a command goes out as the account of the repository it names, and falls
-//   back to the current directory's remotes;
-// - a repository mentioned in a comment body never picks the account;
-// - git gets the account of the repository it talks to, and a URL ending in .git.
+// - gh and git then send the placeholder of the chosen account;
+// - git asks for URLs that end in .git.
 //
 // The real gh and wireproxy are replaced by stubs that print what they receive.
 
@@ -52,12 +51,14 @@ function sandbox(joined = true) {
     cacert: executable('cacert', ''),
     wireproxy: executable('real-wireproxy', 'printf "%s\\n" "$@"\n'),
   };
-  const script = (name: string): string =>
-    executable(
-      name,
-      readFileSync(`home/github-gateway/${name}.sh`, 'utf8').replace(/@(\w+)@/g, (_, key) => values[key]),
-    );
-  const scripts = { gh: script('gh'), git: script('git'), tunnel: script('tunnel') };
+  const script = (name: string, file: string, overrides: Record<string, string> = {}): string =>
+    executable(name, readFileSync(file, 'utf8').replace(/@(\w+)@/g, (_, key) => ({ ...values, ...overrides })[key]));
+  const gatewayGh = script('gateway-gh', 'home/github-gateway/gh.sh');
+  const scripts = {
+    gh: script('gh', 'home/git-identities/gh.sh', { gh: gatewayGh }),
+    git: script('git', 'home/github-gateway/git.sh'),
+    tunnel: script('tunnel', 'home/github-gateway/tunnel.sh'),
+  };
 
   const run = (name: keyof typeof scripts, args: string[], options: { cwd?: string; input?: string; env?: Record<string, string> } = {}): Run =>
     spawnSync(scripts[name], args, {
@@ -75,8 +76,6 @@ function sandbox(joined = true) {
   return { home, state, run, repo, [Symbol.dispose]: () => rmSync(home, { recursive: true, force: true }) };
 }
 
-const token = (result: Run): string => /^token=(\S*)/m.exec(result.stdout)?.[1] ?? '<not run>';
-
 test('leaves gh and git alone until the machine has joined', () => {
   const box = sandbox(false);
   try {
@@ -91,73 +90,38 @@ test('leaves gh and git alone until the machine has joined', () => {
   }
 });
 
-test('picks the account from the command, then from the directory', () => {
+test('swaps the chosen account for its placeholder', () => {
   const box = sandbox();
   try {
     const acme = box.repo('acme', { origin: 'https://github.com/acme/app.git' });
-    const fork = box.repo('fork', { upstream: 'https://github.com/cli/cli', origin: 'git@github.com:Octo/cli.git' });
-    const cases: [string[], string, string][] = [
-      [['pr', 'list'], acme, 'PH_github_0'],
-      [['pr', 'merge', '3', '--merge'], acme, 'PH_github_0'],
-      [['pr', 'view'], fork, 'PH_github_1'],
-      [['pr', 'list', '-R', 'octo/x'], acme, 'PH_github_1'],
-      [['pr', 'list', '--repo=github.com/octo/x'], acme, 'PH_github_1'],
-      [['pr', 'create', '-f', '-R', 'octo/x'], acme, 'PH_github_1'],
-      [['pr', 'merge', '-m', 'https://github.com/octo/x/pull/1'], acme, 'PH_github_1'],
-      [['repo', 'clone', 'octo/x'], acme, 'PH_github_1'],
-      [['repo', 'list', 'octo'], acme, 'PH_github_1'],
-      [['api', '-X', 'POST', 'repos/octo/x/issues'], acme, 'PH_github_1'],
-      [['api', 'orgs/octo/repos?per_page=1'], acme, 'PH_github_1'],
-      [['pr', 'list', '-R', 'beta/x'], fork, 'PH_github_0'],
-      [['api', 'graphql', '-f', 'owner=octo', '-f', 'query=x'], acme, 'PH_github_1'],
-      // {owner} is filled in by gh from the directory.
-      [['api', 'repos/{owner}/{repo}/pulls'], acme, 'PH_github_0'],
-      // An owner without an identity, such as a fork's upstream.
-      [['pr', 'view', '-R', 'cli/cli'], fork, 'PH_github_1'],
-      // Text is not a repository.
-      [['pr', 'comment', '3', '-b', 'https://github.com/octo/x'], acme, 'PH_github_0'],
-      [['issue', 'create', '--title', 'octo/x', '--body', 'https://github.com/octo/x'], acme, 'PH_github_0'],
-      // An account that shares no organization name.
-      [['repo', 'view', 'ACME-user/x'], fork, 'PH_github_0'],
-      [['auth', 'status'], acme, 'PH_github_0'],
+    const cases: [string[], string][] = [
+      [['pr', 'list'], 'PH_github_0'],
+      [['auth', 'status'], 'PH_github_0'],
+      [['pr', 'merge', '3', '-R', 'octo/x'], 'PH_github_1'],
+      // Another organization of the first account.
+      [['pr', 'list', '-R', 'beta/x'], 'PH_github_0'],
     ];
-    for (const [args, cwd, expected] of cases) {
-      const result = box.run('gh', args, { cwd });
-      assert.equal(token(result), expected, args.join(' '));
-      assert.match(result.stdout, /proxy=http:\/\/127\.0\.0\.1:3781/, args.join(' '));
-      assert.deepEqual(result.stdout.trim().split('\n').slice(1), args.map((arg) => `arg=${arg}`));
+    for (const [args, expected] of cases) {
+      const result = box.run('gh', args, { cwd: acme });
+      assert.equal(result.stdout, [`token=${expected} proxy=http://127.0.0.1:3781`, ...args.map((arg) => `arg=${arg}`), ''].join('\n'), args.join(' '));
     }
-    const named = box.run('gh', ['api', 'user'], { cwd: acme, env: { GITHUB_GATEWAY_IDENTITY: 'octo' } });
-    assert.equal(token(named), 'PH_github_1');
-    // A number names a context, not an account.
-    assert.equal(token(box.run('gh', ['api', 'user'], { cwd: fork, env: { GITHUB_GATEWAY_IDENTITY: '2' } })), 'PH_github_0');
-    assert.notEqual(box.run('gh', ['api', 'user'], { env: { GITHUB_GATEWAY_IDENTITY: 'nobody' } }).status, 0);
-  } finally {
-    box[Symbol.dispose]();
-  }
-});
 
-test('sends no placeholder when the account is unknown or already chosen', () => {
-  const box = sandbox();
-  try {
-    const acme = box.repo('acme', { origin: 'https://github.com/acme/app.git' });
-    const unknown = box.run('gh', ['api', 'user']);
-    assert.equal(token(unknown), '');
-    assert.match(unknown.stderr, /no account for this command/);
-    assert.equal(token(box.run('gh', ['auth', 'login'], { cwd: acme })), '');
-    assert.equal(token(box.run('gh', ['--version'], { cwd: acme })), '');
-    assert.equal(token(box.run('gh', ['pr', 'list'], { cwd: acme, env: { GH_TOKEN: 'mine' } })), 'mine');
+    // No account, an account the caller brought, and commands about the local token.
+    assert.match(box.run('gh', ['api', 'user']).stdout, /^token= proxy=\n/);
+    assert.match(box.run('gh', ['pr', 'list'], { cwd: acme, env: { GH_TOKEN: 'mine' } }).stdout, /^token=mine proxy=\n/);
+    assert.match(box.run('gh', ['auth', 'login'], { cwd: acme }).stdout, /^token= proxy=\n/);
+
     // Accounts are numbered by position, so a missing one must not shift the rest.
     rmSync(join(box.home, '.config/nix-contexts/0/user'));
     const shifted = box.run('gh', ['pr', 'list', '-R', 'octo/x'], { cwd: acme });
-    assert.equal(token(shifted), '');
+    assert.notEqual(shifted.status, 0);
     assert.match(shifted.stderr, /is incomplete/);
   } finally {
     box[Symbol.dispose]();
   }
 });
 
-test('gives git the account of the repository it asks about', () => {
+test('gives git the placeholder of the repository it asks about', () => {
   const box = sandbox();
   try {
     const acme = box.repo('acme', { origin: 'https://github.com/acme/app.git' });
@@ -216,7 +180,6 @@ test('derives the tunnel from the files clawpatrol join writes', () => {
     const get = (key: string, url: string) =>
       execFileSync(GIT, ['config', '--file', join(box.state, 'gitconfig'), '--get-urlmatch', key, url], { encoding: 'utf8' }).trim();
     assert.equal(get('http.proxy', 'https://github.com/acme/app.git'), 'http://127.0.0.1:3781');
-    assert.equal(get('credential.useHttpPath', 'https://github.com/acme/app.git'), 'true');
   } finally {
     box[Symbol.dispose]();
   }

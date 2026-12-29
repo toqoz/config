@@ -1,7 +1,6 @@
 # Git identities for Linux hosts, mirroring darwin/git-identities.nix. sops
-# decrypts each identity into ~/.config/nix-contexts/<id>, and the account's
-# repositories under ~/src/github.com/<org> get .gh/.envrc symlinks so direnv
-# supplies the author metadata and gh config per repository.
+# decrypts each identity into ~/.config/nix-contexts/<id>, and the install script
+# turns it into the files that home/git-identities reads.
 #
 # The age key is the account's own key (the one `.sops.yaml` lists as a
 # recipient); the system activation reads it as root, so no root-owned copy is
@@ -19,7 +18,7 @@ let
   secretName = id: field: "git-identity-${id}-${field}";
   contextDir = id: "${root}/${id}";
   placeholder = id: field: config.sops.placeholder.${secretName id field};
-  linkScript = ../../scripts/link-git-identity.sh;
+  installScript = ../../scripts/install-git-identity.sh;
   runAsUser =
     command:
     "${pkgs.util-linux}/bin/runuser -u ${lib.escapeShellArg user} -- ${pkgs.coreutils}/bin/env PATH=${
@@ -53,7 +52,7 @@ in
       };
     }) fields) ids);
 
-    # The gh files are copied into the context by the link script rather than
+    # The gh files are copied into the context by the install script rather than
     # written here, because `gh auth login` updates them and a switch must not
     # overwrite the credentials the user just obtained.
     sops.templates =
@@ -84,31 +83,15 @@ in
                 '';
               };
             }
-            {
-              # The repository symlink points here, and direnv loads it through
-              # the Git wrapper's `direnv exec`, so the file must exist before
-              # the link script runs.
-              name = "git-identity-${id}-envrc";
-              value = {
-                owner = user;
-                path = "${contextDir id}/envrc";
-                content = ''
-                  export GH_CONFIG_DIR="$PWD/.gh"
-                  export GIT_AUTHOR_NAME='${placeholder id "author_name"}'
-                  export GIT_AUTHOR_EMAIL='${placeholder id "author_email"}'
-                  export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
-                  export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
-                '';
-              };
-            }
           ])
           ids);
 
-    system.activationScripts.linkGitIdentities = lib.stringAfter [ "users" "setupSecrets" ] (
+    system.activationScripts.installGitIdentities = lib.stringAfter [ "users" "setupSecrets" ] (
       lib.concatMapStrings
         (id: ''
-          if ! ${pkgs.coreutils}/bin/install -d -o ${lib.escapeShellArg user} -g ${lib.escapeShellArg userSpec.group} -m 700 ${lib.escapeShellArg "${contextDir id}/gh"} ||
-             ! ${runAsUser "${pkgs.bash}/bin/bash"} ${linkScript} \
+          if ! ${pkgs.coreutils}/bin/install -d -o ${lib.escapeShellArg user} -g ${lib.escapeShellArg userSpec.group} -m 700 \
+               ${lib.escapeShellArg "${contextDir id}/gh"} ${lib.escapeShellArg "${contextDir id}/git"} ||
+             ! ${runAsUser "${pkgs.bash}/bin/bash"} ${installScript} \
                ${lib.escapeShellArg (contextDir id)} ${lib.escapeShellArg "${home}/src/github.com"} \
                ${lib.escapeShellArg config.sops.templates."git-identity-${id}-hosts".path} \
                ${lib.escapeShellArg config.sops.templates."git-identity-${id}-config".path}; then
