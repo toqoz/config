@@ -18,8 +18,8 @@ remilis と forge01 の gh と git は、harbor01 のゲートウェイを通っ
 1. **harbor01 に適用する。** harbor01 で実行する。
 
    ```sh
-	cd ~/src/github.com/toqoz/config && git switch main && git pull
-	sudo nixos-rebuild switch --flake .#harbor01
+   cd ~/src/github.com/toqoz/config && git switch main && git pull
+   sudo nixos-rebuild switch --flake .#harbor01
    ```
 
 2. **Tailscale のポリシーを確かめる。** remilis と forge01 から harbor01 の TCP 8080 と UDP 51820 に届くようにする。forge01 から harbor01 への SSH は拒否する。
@@ -27,13 +27,13 @@ remilis と forge01 の gh と git は、harbor01 のゲートウェイを通っ
 3. **remilis のブラウザで GitHub アカウントを接続する。** <http://harbor01.tail99f21.ts.net:8080> を開き、次のパスワードで入る。
 
    ```sh
-	ssh -t nixos@harbor01 sudo cat /var/lib/clawpatrol/dashboard-password
+   ssh -t nixos@harbor01 sudo cat /var/lib/clawpatrol/dashboard-password
    ```
 
    credential を 1 つずつ接続する。`forge01-0` と `remilis-0` は 0 番、`forge01-1` と `remilis-1` は 1 番のアカウントにする。番号は次で分かる。ブラウザが別のアカウントでログインしていると、そのアカウントのトークンが入る。
 
    ```sh
-	awk '!seen[tolower($0)]++ { print n++ ": " $0 }' ~/.config/nix-contexts/[0-9]*/user
+   awk '!seen[tolower($0)]++ { print n++ ": " $0 }' ~/.config/nix-contexts/[0-9]*/user
    ```
 
 ## マシンの参加
@@ -45,8 +45,8 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 2. **そのマシンの画面で join する（画面共有でよい）。** CA をシステムキーチェーンに入れるため、パスワードを求められる。
 
    ```sh
-	host=forge01                                          # remilis では remilis
-	clawpatrol join --hostname "$host" --profile "$host" http://harbor01.tail99f21.ts.net:8080
+   host=forge01                                          # remilis では remilis
+   clawpatrol join --hostname "$host" --profile "$host" http://harbor01.tail99f21.ts.net:8080
    ```
 
    表示されたコードと CA のフィンガープリントをダッシュボードと見比べて承認する。**profile がそのマシンのものかも必ず見る。** forge01 を `remilis` で承認すると、`main` への push が止まらなくなる。`Clawpatrol.app` がないという警告は無視してよい。数秒でトンネルがつながる。
@@ -54,10 +54,10 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 3. **新しいターミナルで確かめる。**
 
    ```sh
-	cd ~/src/github.com/ToQoz/config
-	gh auth status                                        # PH_github_N でログイン済み
-	git fetch
-	gh api -X DELETE repos/toqoz/config/git/refs/heads/no-such-branch
+   cd ~/src/github.com/ToQoz/config
+   gh auth status                                        # PH_github_N でログイン済み
+   git fetch
+   gh api -X DELETE repos/toqoz/config/git/refs/heads/no-such-branch
    ```
 
    最後のコマンドは、forge01 ではダッシュボードに承認待ちが出れば正しい。拒否すると `denied by approver` で終わる。remilis では、存在しないブランチなので GitHub のエラーになれば正しい。
@@ -65,11 +65,11 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 4. **残った認証情報を消す。** 残っていると、ゲートウェイを通らずに書き込める。
 
    ```sh
-	for context in ~/.config/nix-contexts/[0-9]*; do
-	  GH_CONFIG_DIR=$context/gh gh auth logout --hostname github.com
-	done
-	security delete-internet-password -s github.com       # 見つからなくなるまで繰り返す
-	ssh -T git@github.com                                 # Permission denied になること
+   for context in ~/.config/nix-contexts/[0-9]*; do
+     GH_CONFIG_DIR=$context/gh gh auth logout --hostname github.com
+   done
+   security delete-internet-password -s github.com       # 見つからなくなるまで繰り返す
+   ssh -T git@github.com                                 # Permission denied になること
    ```
 
    GitHub の設定画面で「GitHub CLI」の認可を取り消さない。ゲートウェイも同じアプリとして認可されるので、一緒に使えなくなる。
@@ -93,17 +93,17 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 harbor01 は再起動のたびにディスクの PIN を待つ。その間、参加しているマシンの gh と git は GitHub につながらない。すぐに直せないときは、そのマシンだけ一時的にゲートウェイを外す。
 
 ```sh
-	mv ~/.config/clawpatrol/wg.conf ~/.config/clawpatrol/wg.conf.off
-	rm ~/.local/state/github-gateway/gitconfig
-	gh auth login                                         # リポジトリの中で実行する
+mv ~/.config/clawpatrol/wg.conf ~/.config/clawpatrol/wg.conf.off
+rm ~/.local/state/github-gateway/gitconfig
+gh auth login                                         # リポジトリの中で実行する
 ```
 
 戻すときは次のとおり。
 
 ```sh
-	gh auth logout
-	mv ~/.config/clawpatrol/wg.conf.off ~/.config/clawpatrol/wg.conf
-	launchctl kickstart -k gui/$(id -u)/org.nix-community.home.github-gateway
+gh auth logout
+mv ~/.config/clawpatrol/wg.conf.off ~/.config/clawpatrol/wg.conf
+launchctl kickstart -k gui/$(id -u)/org.nix-community.home.github-gateway
 ```
 
 ## マシンをゲートウェイから外す
@@ -111,8 +111,8 @@ harbor01 は再起動のたびにディスクの PIN を待つ。その間、参
 上の「一時的に外す」と同じ手順のあと、`wg.conf.off` と CA を消し、ダッシュボードでそのマシンを削除する。
 
 ```sh
-	rm ~/.config/clawpatrol/wg.conf.off
-	sudo security delete-certificate -c "clawpatrol gateway CA" /Library/Keychains/System.keychain
+rm ~/.config/clawpatrol/wg.conf.off
+sudo security delete-certificate -c "clawpatrol gateway CA" /Library/Keychains/System.keychain
 ```
 
 ## harbor01 を失ったとき
