@@ -6,6 +6,7 @@
     nixos-hardware.nixosModules.common-pc-ssd
     disko.nixosModules.disko
     ./disk.nix
+    ./secure-boot.nix
     ../../nixos/base.nix
   ];
 
