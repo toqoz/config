@@ -2,6 +2,18 @@
   description = "Home Manager configuration of toqoz";
 
   inputs = {
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     home-manager = {
       url = "github:nix-community/home-manager";
@@ -48,6 +60,9 @@
       home-manager,
       nix-darwin,
       sops-nix,
+      nixos-hardware,
+      disko,
+      lanzaboote,
       llm-agents,
       agent-skills,
       anthropic-skills,
@@ -236,6 +251,7 @@
       mkNixosHost =
         { username, nixosModule, homeModule }:
         nixpkgs.lib.nixosSystem {
+          specialArgs = { inherit nixos-hardware disko lanzaboote; };
           modules = [
             nixosModule
             sops-nix.nixosModules.sops
@@ -345,6 +361,7 @@
       # owned by nix-installer there and no Linux builder is configured.
       nixosConfigurations = nixpkgs.lib.mapAttrs (_: mkNixosHost) {
         ras01 = import ./hosts/ras01;
+        harbor01 = import ./hosts/harbor01;
       };
     };
 }

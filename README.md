@@ -10,6 +10,7 @@ and apps.
 | remilis | aarch64-darwin | toqoz | Development and desktop |
 | forge01 | aarch64-darwin | agent | Development subset |
 | ras01 | aarch64-linux | nixos | Raspberry Pi 3B running object storage |
+| harbor01 | x86_64-linux | nixos | GMKtec G3S with an encrypted disk |
 
 ## Set up
 
@@ -254,6 +255,9 @@ Updating `flake.lock` does not update local package pins.
 | `home-manager` | [nix-community/home-manager](https://github.com/nix-community/home-manager) |
 | `nix-darwin` | [nix-darwin/nix-darwin](https://github.com/nix-darwin/nix-darwin) |
 | `sops-nix` | [Mic92/sops-nix](https://github.com/Mic92/sops-nix), secrets on both systems |
+| `nixos-hardware` | [NixOS/nixos-hardware](https://github.com/NixOS/nixos-hardware), Intel CPU and SSD profiles for harbor01 |
+| `disko` | [nix-community/disko](https://github.com/nix-community/disko), disk layout for harbor01 |
+| `lanzaboote` | [nix-community/lanzaboote](https://github.com/nix-community/lanzaboote), Secure Boot for harbor01, release tag |
 | `llm-agents` | [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) |
 | `agent-skills` | [Kyure-A/agent-skills-nix](https://github.com/Kyure-A/agent-skills-nix), skill deployment module |
 | `android-nixpkgs` | [tadfisher/android-nixpkgs](https://github.com/tadfisher/android-nixpkgs), `stable` |
