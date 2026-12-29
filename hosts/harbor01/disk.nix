@@ -2,7 +2,7 @@
   disko.devices.disk.main = {
     type = "disk";
     # By id: sda and the USB stick (sdb) can swap names between boots.
-    device = "/dev/disk/by-id/ata-GMK_256GB_AA256GB_AA202607092407";
+    device = "/dev/disk/by-id/ata-GMK_256GB_AA202607092407";
     content = {
       type = "gpt";
       partitions = {
