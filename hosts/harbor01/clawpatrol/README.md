@@ -15,16 +15,22 @@ remilis と forge01 の gh と git は、harbor01 のゲートウェイを通っ
 
 ## ゲートウェイの導入
 
-1. **harbor01 に適用する。** harbor01 で実行する。
+1. **tailnet の設定を適用する。** 設定は別のリポジトリにある。次のとおりになっていればよい。
+
+   - harbor01 に `tag:harbor` が付いている。
+   - Service `svc:clawpatrol`（TCP 443）があり、`tag:harbor` のマシンが承認なしで提供できる。
+   - 本人の端末と forge01 から、`svc:clawpatrol` の TCP 443 と harbor01 の UDP 51820 に届く。
+   - forge01 から harbor01 への SSH は拒否する。
+
+2. **harbor01 に適用する。** harbor01 で実行する。
 
    ```sh
    cd ~/src/github.com/toqoz/config && git switch main && git pull
    sudo nixos-rebuild switch --flake .#harbor01
+   systemctl is-active clawpatrol tailscale-serve        # どちらも active
    ```
 
-2. **Tailscale のポリシーを確かめる。** remilis と forge01 から harbor01 の TCP 8080 と UDP 51820 に届くようにする。forge01 から harbor01 への SSH は拒否する。
-
-3. **remilis のブラウザで GitHub アカウントを接続する。** <http://harbor01.tail99f21.ts.net:8080> を開き、次のパスワードで入る。
+3. **remilis のブラウザで GitHub アカウントを接続する。** <https://clawpatrol.tail99f21.ts.net> を開き、次のパスワードで入る。最初の 1 回は証明書の発行を待つ。開けないときは、Tailscale の管理画面の Services で、harbor01 が `svc:clawpatrol` を提供しているかを見る。
 
    ```sh
    ssh -t nixos@harbor01 sudo cat /var/lib/clawpatrol/dashboard-password
@@ -46,7 +52,7 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 
    ```sh
    host=forge01                                          # remilis では remilis
-   clawpatrol join --hostname "$host" --profile "$host" http://harbor01.tail99f21.ts.net:8080
+   clawpatrol join --hostname "$host" --profile "$host" https://clawpatrol.tail99f21.ts.net
    ```
 
    表示されたコードと CA のフィンガープリントをダッシュボードと見比べて承認する。**profile がそのマシンのものかも必ず見る。** forge01 を `remilis` で承認すると、`main` への push が止まらなくなる。`Clawpatrol.app` がないという警告は無視してよい。数秒でトンネルがつながる。
@@ -80,6 +86,7 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 
 - **承認する前に、自分が始めた操作かを見る。** push ならブランチ名とコミットのハッシュが表示される。マージは PR の番号ではなく内部の ID しか出ない。コマンドを途中でやめても承認待ちは残り、承認すると実行される。
 - 通信の記録と拒否の理由は、ダッシュボードで見る。72 時間で消える。
+- Service が使えないときは、remilis で `ssh -L 8080:127.0.0.1:8080 nixos@harbor01` を実行したまま、<http://127.0.0.1:8080> でダッシュボードを開く。
 - ルールを変えたら `checks/harbor01-clawpatrol.nix` に例を足し、`nix flake check` で確かめてから harbor01 に適用する。
 - マシンを増やすときは、`gateway.hcl` に endpoint、credential、profile を 1 組足し、使うルールの `endpoints` に加える。ダッシュボードで credential を接続する。
 - 条件が重なるルールには `priority` を付ける。同じ優先順位だと、どれが効くかが実行のたびに変わる。

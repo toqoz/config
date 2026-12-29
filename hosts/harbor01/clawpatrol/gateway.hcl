@@ -16,8 +16,8 @@
 
 gateway {
   state_dir        = "/var/lib/clawpatrol"
-  dashboard_listen = "0.0.0.0:8080" # the firewall opens it on the tailnet only
-  public_url       = "http://harbor01.tail99f21.ts.net:8080"
+  dashboard_listen = "127.0.0.1:8080" # published by the Tailscale Service
+  public_url       = "https://clawpatrol.tail99f21.ts.net"
   telemetry        = false
 
   # Captured bodies may hold private code.
@@ -31,6 +31,9 @@ gateway {
 
   wireguard {
     subnet_cidr = "10.55.0.0/24"
+    # Machines tunnel to the host itself, because the Service carries TCP only.
+    # Without this they would be told to use the host of public_url.
+    endpoint    = "harbor01.tail99f21.ts.net:51820"
   }
 }
 

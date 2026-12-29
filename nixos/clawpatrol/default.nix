@@ -44,7 +44,16 @@ in
     dashboardPort = mkOption {
       type = types.port;
       default = 8080;
-      description = "Port of `dashboard_listen` in `configFile`; joining also uses it.";
+      description = "Loopback port of `dashboard_listen` in `configFile`; joining also uses it.";
+    };
+
+    tailscaleService = mkOption {
+      type = types.str;
+      default = "clawpatrol";
+      description = ''
+        Tailscale Service, without `svc:`, that publishes the dashboard on port
+        443. The tailnet has to define it and let this host serve it.
+      '';
     };
 
     wireguardPort = mkOption {
@@ -56,7 +65,7 @@ in
     tailnetInterface = mkOption {
       type = types.str;
       default = "tailscale0";
-      description = "The only interface on which the ports are open.";
+      description = "The only interface on which the WireGuard port is open.";
     };
   };
 
@@ -64,13 +73,23 @@ in
     assertions = [
       {
         assertion = config.networking.firewall.enable;
-        message = "services.clawpatrol relies on the firewall to keep its ports off non-tailnet interfaces.";
+        message = "services.clawpatrol relies on the firewall to keep its WireGuard port off non-tailnet interfaces.";
       }
     ];
 
-    networking.firewall.interfaces.${cfg.tailnetInterface} = {
-      allowedTCPPorts = [ cfg.dashboardPort ];
-      allowedUDPPorts = [ cfg.wireguardPort ];
+    networking.firewall.interfaces.${cfg.tailnetInterface}.allowedUDPPorts = [ cfg.wireguardPort ];
+
+    # tailscaled terminates TLS and forwards the bytes. An http:// target would
+    # make port 443 speak plain HTTP, and https:// expects TLS on the backend.
+    services.tailscale.serve = {
+      enable = true;
+      services.${cfg.tailscaleService}.endpoints."tcp:443" =
+        "tls-terminated-tcp://127.0.0.1:${toString cfg.dashboardPort}";
+    };
+    # This fails until tailscaled has connected, which systemd cannot wait for.
+    systemd.services.tailscale-serve.serviceConfig = {
+      Restart = "on-failure";
+      RestartSec = "5s";
     };
 
     users.users.clawpatrol = {

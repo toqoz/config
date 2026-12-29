@@ -6,6 +6,11 @@ let
   cfg = harbor01.services.clawpatrol;
   service = harbor01.systemd.services.clawpatrol.serviceConfig;
   firewall = harbor01.networking.firewall;
+  dashboard = "127.0.0.1:${toString cfg.dashboardPort}";
+  # Whether gateway.hcl sets `name` to a string that starts with `prefix`.
+  setsTo = name: prefix: lib.any
+    (line: builtins.match "[[:space:]]*${name}[[:space:]]*=[[:space:]]*\"${lib.escapeRegex prefix}.*" line != null)
+    (lib.splitString "\n" (builtins.readFile cfg.configFile));
   clawpatrol = pkgs.callPackage ../packages/clawpatrol.nix { };
 
   # Node IDs of a pull request in toqoz/config and of one elsewhere.
@@ -128,11 +133,18 @@ assert lib.assertMsg (
     [ cfg.dashboardPort cfg.wireguardPort ]
   && lib.all
     (name:
-      name == cfg.tailnetInterface
-      || !(lib.elem cfg.dashboardPort firewall.interfaces.${name}.allowedTCPPorts
-        || lib.elem cfg.wireguardPort firewall.interfaces.${name}.allowedUDPPorts))
+      !(lib.elem cfg.dashboardPort firewall.interfaces.${name}.allowedTCPPorts)
+      && (name == cfg.tailnetInterface
+        || !(lib.elem cfg.wireguardPort firewall.interfaces.${name}.allowedUDPPorts)))
     (lib.attrNames firewall.interfaces)
-) "the gateway's ports must be open on the tailnet interface only";
+) "the dashboard's port must be closed, and the WireGuard port open on the tailnet interface only";
+assert lib.assertMsg (
+  harbor01.services.tailscale.serve.services.${cfg.tailscaleService}.endpoints
+    == { "tcp:443" = "tls-terminated-tcp://${dashboard}"; }
+  && setsTo "dashboard_listen" "${dashboard}\""
+  && setsTo "public_url" "https://${cfg.tailscaleService}."
+  && setsTo "endpoint" "${harbor01.networking.hostName}."
+) "the dashboard must be on loopback behind its Tailscale Service, and WireGuard must bypass the Service";
 assert lib.assertMsg (
   service.User == "clawpatrol"
   && service.StateDirectoryMode == "0700"

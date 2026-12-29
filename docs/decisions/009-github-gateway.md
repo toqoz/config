@@ -23,12 +23,17 @@
   - ほかの操作は止めない。
 - クライアントは `home/base.nix` に入れ、remilis と forge01 で同じものを使う。アカウントは 008 の wrapper が決め、ここではその資格情報を差し替えるだけにする。番号は GitHub アカウントの番号で、`~/.config/nix-contexts` に出てくる順に数える。複数の organization が同じアカウントを使うため。
 - ゲートウェイへの接続には、ユーザー空間の WireGuard クライアント wireproxy を使う。ループバックの HTTP プロキシになるだけで、root もシステム拡張も要らない。
+- 入口は 2 つに分ける。
+  - ダッシュボードと join は、Tailscale Service `svc:clawpatrol` の 443 番で公開する。URL にマシン名とポートが入らず、誰が使えるかを Service ごとに決められる。ゲートウェイ自身は harbor01 の loopback でだけ待つ。
+  - WireGuard は UDP なので Service に載せず、harbor01 の 51820 番に直接つなぐ。
 - マシンごとに `clawpatrol join` するまで、gh と git は今までどおり動く。
 
 ## Consequences
 
 - 参加したマシンの git と gh は、公開リポジトリの clone や Homebrew の更新も含めて harbor01 を通る。harbor01 か Tailscale が止まると、これらも止まる。自動で直接の接続に切り替えることはしない。手動で外す手順は README にある。
 - harbor01 は再起動のたびにディスクの PIN を待つ。入力するまでゲートウェイも止まる。
+- Service にしても冗長にはならない。ゲートウェイを別のマシンに移すと WireGuard の接続先が変わるので、各マシンで join し直す。
+- Service の定義と、それを使える相手は、このリポジトリではなく tailnet の設定で決める。両方を適用するまでダッシュボードは開けない。
 - **remilis では、ルールは事故を防ぐ柵であって境界ではない。** エージェントは `toqoz/config` の `main` に push できる。設定の変更も、本人のブラウザを操作できるエージェントなら承認できてしまう。forge01 の `agent` はダッシュボードのパスワードを持たないので、承認はできない。
 - マシンは WireGuard の鍵で見分けるので、forge01 から remilis のルールは使えない。profile は join を承認するときに本人が決める。取り違えると、そのマシンのルールが変わる。
 - GitHub アカウントの接続は、マシンの数だけ要る（今は 2 アカウント × 2 台）。その代わり、1 台分だけ切れる。
@@ -48,4 +53,6 @@
 - **すべてのマシンで同じルールにする**: アカウントの接続は減るが、forge01 に合わせると remilis の普段の push にも承認が要り、remilis に合わせると forge01 を止められない。
 - **Claw Patrol の Mac アプリ**: Network Extension がマシン全体の UDP を引き受けるので、不調のときに Tailscale まで巻き込むおそれがある。forge01 の入口は Tailscale SSH だけなので避ける。渡した引数から `--` が消える問題もある。
 - **エージェントごと `clawpatrol run` で包む**: LLM との通信まで harbor01 を通る。
+- **前に Envoy を置く**: 通す先が 1 つしかないので、設定とプロセスが増えるだけになる。複数のサービスを 1 つの Envoy にまとめると、tailnet からは 1 つにしか見えず、サービスごとに相手を絞れない。Service の名前は変わらないので、必要になったら後から挟める。
+- **WireGuard も Service に載せる**: Service で UDP を通すには、Linux の L3 モードで、アドレスの割り当てとファイアウォールを自分で組む必要がある。
 - **権限を絞った PAT**: 漏れたときの被害は小さくなるが、期限の更新が要る。必要になったら、ルールと組み合わせる。
