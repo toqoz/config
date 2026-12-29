@@ -6,7 +6,7 @@
 #
 # The account comes from the repository the command names, then from the remotes
 # of the current directory. GITHUB_GATEWAY_IDENTITY (an organization, a user, or
-# an identity number) overrides both.
+# a context number) overrides both.
 set -euo pipefail
 
 real_gh=@gh@
@@ -17,20 +17,32 @@ state=$HOME/.local/state/github-gateway
 
 [ -e "$state/gitconfig" ] || exec "$real_gh" "$@"
 
-# Print the number of the identity whose organization, or else user, is $1.
+# Print the number of the account for $1: an organization, a user, or the number
+# of a context. Contexts can share an account, so accounts are the distinct users
+# in context order, and the gateway holds one credential for each.
 # Always called in a command substitution, which keeps shopt to itself.
-identity_for() {
-  local want=$1 dir id by_user=''
+account_for() {
+  local want=$1 dir user number n by_user='' users=()
   shopt -s nocasematch
   for dir in "$contexts"/[0-9]*/; do
     dir=${dir%/}
-    id=${dir##*/}
-    [ -r "$dir/org" ] && [ -r "$dir/user" ] || continue
-    if [[ "$id" == "$want" || "$(<"$dir/org")" == "$want" ]]; then
-      printf '%s\n' "$id"
+    [ -d "$dir" ] || continue
+    if ! [ -r "$dir/org" ] || ! [ -r "$dir/user" ]; then
+      # Skipping it would renumber the accounts after it.
+      echo "gh: $dir is incomplete, so the accounts cannot be told apart" >&2
+      return 1
+    fi
+    user=$(<"$dir/user")
+    number=${#users[@]}
+    for ((n = 0; n < ${#users[@]}; n++)); do
+      if [[ "${users[n]}" == "$user" ]]; then number=$n; fi
+    done
+    users[number]=$user
+    if [[ "${dir##*/}" == "$want" || "$(<"$dir/org")" == "$want" ]]; then
+      printf '%s\n' "$number"
       return 0
     fi
-    if [[ -z "$by_user" && "$(<"$dir/user")" == "$want" ]]; then by_user=$id; fi
+    if [[ -z "$by_user" && "$user" == "$want" ]]; then by_user=$number; fi
   done
   [ -n "$by_user" ] || return 1
   printf '%s\n' "$by_user"
@@ -63,8 +75,8 @@ if [ "${1-} ${2-}" = "auth git-credential" ]; then
       path) path=$value ;;
     esac
   done <<<"$request"
-  if [ "$host" = github.com ] && [ -n "$path" ] && id=$(identity_for "${path%%/*}"); then
-    printf 'username=x-access-token\npassword=PH_github_%s\n' "$id"
+  if [ "$host" = github.com ] && [ -n "$path" ] && account=$(account_for "${path%%/*}"); then
+    printf 'username=x-access-token\npassword=PH_github_%s\n' "$account"
     exit 0
   fi
   exec "$real_gh" "$@" <<<"$request"
@@ -126,10 +138,10 @@ for ((i = 1; i < $#; i++)); do
 done
 [ -z "${GH_REPO-}" ] || add_repo "$GH_REPO"
 
-identity=
+account=
 if [ -n "${GITHUB_GATEWAY_IDENTITY-}" ]; then
-  identity=$(identity_for "$GITHUB_GATEWAY_IDENTITY") || {
-    echo "gh: GITHUB_GATEWAY_IDENTITY=$GITHUB_GATEWAY_IDENTITY matches no identity in $contexts" >&2
+  account=$(account_for "$GITHUB_GATEWAY_IDENTITY") || {
+    echo "gh: GITHUB_GATEWAY_IDENTITY=$GITHUB_GATEWAY_IDENTITY matches no context in $contexts" >&2
     exit 1
   }
 else
@@ -141,16 +153,16 @@ else
     "$real_git" config --get-regexp '^remote\..*\.url$' 2>/dev/null || true
   )
   for owner in ${owners[@]+"${owners[@]}"}; do
-    if identity=$(identity_for "$owner"); then break; fi
+    if account=$(account_for "$owner"); then break; fi
   done
 fi
 
-if [ -z "$identity" ]; then
+if [ -z "$account" ]; then
   echo "gh: no account for this command, so it runs without a token. Name a repository with -R, or set GITHUB_GATEWAY_IDENTITY." >&2
   exec "$real_gh" "$@"
 fi
 
-export GH_TOKEN=PH_github_$identity
+export GH_TOKEN=PH_github_$account
 export HTTPS_PROXY=$proxy
 # Go reads this outside macOS; on macOS the gateway's CA is in the System keychain.
 export SSL_CERT_FILE=$state/ca-bundle.crt

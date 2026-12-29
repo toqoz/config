@@ -2,11 +2,16 @@
 
 remilis と forge01 の gh と git は、harbor01 のゲートウェイを通って GitHub につながる。背景は [ADR 008](../../../docs/decisions/008-github-gateway.md)、ルールは [gateway.hcl](gateway.hcl) にある。
 
-ルールはマシンごとではなく操作ごとに決まる。
+ルールは profile ごとに決まる。profile の名前はマシン名と同じで、join を承認するときに選ぶ。
 
-- **承認待ち**: `toqoz/config` の `main` への push とマージ、リポジトリの設定・権限・シークレットの変更。ダッシュボードで承認すると、待っていたコマンドがそのまま続く。5 分で時間切れになり、403 で終わる。
-- **拒否**: 何をするのかをルールが読み取れない形の操作。
-- **そのまま通す**: ほかのすべて。
+| 操作 | forge01 | remilis |
+| --- | --- | --- |
+| `toqoz/config` の `main` への push とマージ、PR・issue 以外の API での書き込み | 承認待ち | 通す |
+| リポジトリの設定・権限・シークレットの変更、削除 | 承認待ち | 承認待ち |
+| 上の 2 つをルールが読み取れない形で行う操作 | 拒否 | 拒否 |
+| ほかのすべて | 通す | 通す |
+
+承認待ちの操作は、ダッシュボードで承認すると、待っていたコマンドがそのまま続く。5 分で時間切れになり、403 で終わる。
 
 ## ゲートウェイの導入
 
@@ -25,10 +30,10 @@ remilis と forge01 の gh と git は、harbor01 のゲートウェイを通っ
 	ssh -t nixos@harbor01 sudo cat /var/lib/clawpatrol/dashboard-password
    ```
 
-   `github-0` から `github-3` を順に接続する。N 番のアカウントは次で分かる。ブラウザが別のアカウントでログインしていると、そのアカウントのトークンが入る。
+   credential を 1 つずつ接続する。`forge01-0` と `remilis-0` は 0 番、`forge01-1` と `remilis-1` は 1 番のアカウントにする。番号は次で分かる。ブラウザが別のアカウントでログインしていると、そのアカウントのトークンが入る。
 
    ```sh
-	cat ~/.config/nix-contexts/N/user
+	awk '!seen[tolower($0)]++ { print n++ ": " $0 }' ~/.config/nix-contexts/[0-9]*/user
    ```
 
 ## マシンの参加
@@ -40,10 +45,11 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 2. **そのマシンの画面で join する（画面共有でよい）。** CA をシステムキーチェーンに入れるため、パスワードを求められる。
 
    ```sh
-	clawpatrol join --hostname "$(scutil --get LocalHostName)" http://harbor01.tail99f21.ts.net:8080
+	host=forge01                                          # remilis では remilis
+	clawpatrol join --hostname "$host" --profile "$host" http://harbor01.tail99f21.ts.net:8080
    ```
 
-   表示されたコードと CA のフィンガープリントをダッシュボードと見比べて承認する。`Clawpatrol.app` がないという警告は無視してよい。数秒でトンネルがつながる。
+   表示されたコードと CA のフィンガープリントをダッシュボードと見比べて承認する。**profile がそのマシンのものかも必ず見る。** forge01 を `remilis` で承認すると、`main` への push が止まらなくなる。`Clawpatrol.app` がないという警告は無視してよい。数秒でトンネルがつながる。
 
 3. **新しいターミナルで確かめる。**
 
@@ -54,7 +60,7 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 	gh api -X DELETE repos/toqoz/config/git/refs/heads/no-such-branch
    ```
 
-   最後のコマンドは、ダッシュボードに承認待ちが出れば正しい。拒否すると `denied by approver` で終わる。
+   最後のコマンドは、forge01 ではダッシュボードに承認待ちが出れば正しい。拒否すると `denied by approver` で終わる。remilis では、存在しないブランチなので GitHub のエラーになれば正しい。
 
 4. **残った認証情報を消す。** 残っていると、ゲートウェイを通らずに書き込める。
 
@@ -75,6 +81,9 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 - **承認する前に、自分が始めた操作かを見る。** push ならブランチ名とコミットのハッシュが表示される。マージは PR の番号ではなく内部の ID しか出ない。コマンドを途中でやめても承認待ちは残り、承認すると実行される。
 - 通信の記録と拒否の理由は、ダッシュボードで見る。72 時間で消える。
 - ルールを変えたら `checks/harbor01-clawpatrol.nix` に例を足し、`nix flake check` で確かめてから harbor01 に適用する。
+- マシンを増やすときは、`gateway.hcl` に endpoint、credential、profile を 1 組足し、使うルールの `endpoints` に加える。ダッシュボードで credential を接続する。
+- 条件が重なるルールには `priority` を付ける。同じ優先順位だと、どれが効くかが実行のたびに変わる。
+- アカウントの番号は、`~/.config/nix-contexts` に出てくる順で決まる。`git.sops.yaml` の順番を変えたら、credential も接続し直す。
 - リポジトリの外で gh を使うときは、`-R OWNER/REPO` か `GITHUB_GATEWAY_IDENTITY=<organization>` でアカウントを指定する。
 - ダッシュボードのパスワードを変えるには、`/var/lib/clawpatrol/dashboard-password` を書き換えて `clawpatrol` を再起動する。
 - ゲートウェイを更新するときは、[packages/clawpatrol.nix](../../../packages/clawpatrol.nix) のバージョンとハッシュを一緒に変える。

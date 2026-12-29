@@ -1,6 +1,6 @@
 # Contract of harbor01's GitHub gateway: where it can be reached, how it runs, and
 # what the policy allows. The policy cases replay requests through Claw Patrol's
-# own matcher, so a rule that stops matching fails here.
+# own matcher, once for each machine, so a rule that stops matching fails here.
 { pkgs, lib, harbor01, machines }:
 let
   cfg = harbor01.services.clawpatrol;
@@ -27,57 +27,66 @@ let
   graphql = body: request "POST" "/graphql" // { body = builtins.toJSON body; };
   mutation = text: graphql { query = "mutation { ${text} }"; };
 
-  verdict = verdict: rule: map (request: { inherit verdict rule request; });
-  denied = verdict "deny";
+  allow = { verdict = "allow"; };
+  deny = rule: { verdict = "deny"; inherit rule; };
   # Held until the owner decides in the dashboard.
-  held = verdict "approve";
-  allowed = verdict "allow" null;
+  hold = rule: { verdict = "approve"; inherit rule; };
+
+  # Expected outcomes, by the machine a request comes from.
+  onForge01 = outcome: map (request: { inherit request; forge01 = outcome; remilis = allow; });
+  everywhere = outcome: map (request: { inherit request; forge01 = outcome; remilis = outcome; });
 
   cases =
-    held "config-main-push" [
+    onForge01 (hold "config-main-push") [
       (git "/toqoz/config.git/git-receive-pack" "refs/heads/main")
       (git "/ToQoz/Config/git-receive-pack" "refs/heads/main")
     ]
-    ++ denied "config-push-encoded" [
+    ++ onForge01 (deny "config-push-encoded") [
       (git "/toqoz/config.git/git-receive-pack" "refs/heads/x" // { headers.Content-Encoding = [ "gzip" ]; })
     ]
-    ++ held "config-api-writes" [
+    ++ onForge01 (hold "config-api-writes") [
       (request "PUT" "/repos/toqoz/config/pulls/3/merge")
       (request "PATCH" "/repos/ToQoz/config/git/refs/heads/main")
       (request "PUT" "/repos/toqoz/config/contents/flake.nix")
       (request "POST" "/repos/toqoz/config/merges")
-      (request "PATCH" "/repos/toqoz/config")
     ]
-    ++ held "config-merge" [
+    ++ onForge01 (hold "config-merge") [
       (graphql (merge configPr))
       (graphql (autoMerge configPr))
       # An ID in the old format does not say which repository it is in.
       (graphql (merge "MDExOlB1bGxSZXF1ZXN0MQ=="))
     ]
-    ++ denied "merge-form" [
+    ++ onForge01 (deny "merge-form") [
       (mutation ''mergePullRequest(input: {pullRequestId: "${configPr}"}) { clientMutationId }'')
       (mutation ''m: enablePullRequestAutoMerge(input: {pullRequestId: "${otherPr}"}) { clientMutationId }'')
       (graphql (merge otherPr // { query = "${(merge otherPr).query} "; }))
     ]
-    ++ denied "graphql-branch" [
+    ++ onForge01 (deny "graphql-branch") [
       (mutation ''updateRef(input: {refId: "x", oid: "y"}) { clientMutationId }'')
       (mutation ''createCommitOnBranch(input: {}) { clientMutationId }'')
     ]
-    ++ held "graphql-settings" [
+    # A denial wins over an approval in the same request.
+    ++ [{
+      request = mutation ''updateRepository(input: {}) { clientMutationId } updateRef(input: {}) { clientMutationId }'';
+      forge01 = deny "graphql-branch";
+      remilis = hold "graphql-settings";
+    }]
+    ++ everywhere (hold "graphql-settings") [
       (mutation ''updateRepository(input: {}) { clientMutationId }'')
       (mutation ''deleteBranchProtectionRule(input: {}) { clientMutationId }'')
     ]
-    ++ held "repository-settings" [
+    ++ everywhere (hold "repository-settings") [
       (request "DELETE" "/repos/kidscannon/study")
       (request "PATCH" "/repos/toqoz/whit")
+      (request "PATCH" "/repos/toqoz/config")
       (request "PUT" "/repos/toqoz/whit/actions/secrets/TOKEN")
       (request "POST" "/repos/toqoz/whit/keys")
       (request "DELETE" "/repos/toqoz/whit/branches/release/1.0/protection")
     ]
-    ++ denied "numeric-repository-writes" [
+    ++ everywhere (deny "numeric-repository-writes") [
       (request "PUT" "/repositories/417327441/contents/flake.nix")
     ]
-    ++ allowed [
+    ++ everywhere allow [
       (git "/toqoz/config.git/git-receive-pack" "refs/heads/feat/x")
       (git "/toqoz/whit.git/git-receive-pack" "refs/heads/main")
       (request "GET" "/repos/toqoz/config/contents/flake.nix")
@@ -95,7 +104,7 @@ let
       (graphql { query = "mutation($body: String!) { addComment(input: {body: $body}) { clientMutationId } }"; variables.body = "mergePullRequest"; })
     ];
 
-  fixture = case: {
+  fixture = machine: case: {
     action = {
       host = case.request.host or "api.github.com";
       http = {
@@ -103,16 +112,15 @@ let
           // case.request.headers or { };
       } // removeAttrs case.request [ "host" "headers" ];
     };
-    match = {
-      endpoint = "https.github";
-      inherit (case) verdict;
-    } // lib.optionalAttrs (case.rule != null) { inherit (case) rule; };
+    match = { endpoint = "https.${machine}"; } // case.${machine};
   };
-  fixtures = lib.listToAttrs (lib.imap1
-    (i: case: lib.nameValuePair
-      "${lib.fixedWidthNumber 2 i}-${if case.rule == null then "allow" else case.rule}.json"
-      (builtins.toJSON (fixture case)))
-    cases);
+  fixtures = lib.listToAttrs (lib.concatMap
+    (machine: lib.imap1
+      (i: case: lib.nameValuePair
+        "${machine}-${lib.fixedWidthNumber 2 i}-${case.${machine}.rule or "allow"}.json"
+        (builtins.toJSON (fixture machine case)))
+      cases)
+    (lib.attrNames machines));
 in
 assert lib.assertMsg (
   firewall.enable
@@ -138,8 +146,13 @@ assert lib.assertMsg (
         home.launchd.agents.github-gateway.config.KeepAlive.PathState
       && lib.any (include: include.path == "~/.local/state/github-gateway/gitconfig")
         home.programs.git.includes)
-    machines
+    (lib.attrValues machines)
 ) "a machine must follow the gateway only after it has joined";
+assert lib.assertMsg (
+  lib.all
+    (machine: lib.hasInfix "\nprofile \"${machine}\" {" (builtins.readFile cfg.configFile))
+    (lib.attrNames machines)
+) "every machine with the gateway client needs a profile in gateway.hcl";
 pkgs.runCommand "harbor01-clawpatrol-contract"
   {
     nativeBuildInputs = [ clawpatrol ];

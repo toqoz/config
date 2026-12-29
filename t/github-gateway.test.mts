@@ -29,6 +29,8 @@ function sandbox(joined = true) {
   const identities = [
     { org: 'Acme', user: 'acme-user' },
     { org: 'octo', user: 'octo' },
+    // Another organization of the first account.
+    { org: 'beta', user: 'Acme-User' },
   ];
   identities.forEach(({ org, user }, id) => {
     const dir = join(home, '.config/nix-contexts', String(id));
@@ -106,6 +108,7 @@ test('picks the account from the command, then from the directory', () => {
       [['repo', 'list', 'octo'], acme, 'PH_github_1'],
       [['api', '-X', 'POST', 'repos/octo/x/issues'], acme, 'PH_github_1'],
       [['api', 'orgs/octo/repos?per_page=1'], acme, 'PH_github_1'],
+      [['pr', 'list', '-R', 'beta/x'], fork, 'PH_github_0'],
       [['api', 'graphql', '-f', 'owner=octo', '-f', 'query=x'], acme, 'PH_github_1'],
       // {owner} is filled in by gh from the directory.
       [['api', 'repos/{owner}/{repo}/pulls'], acme, 'PH_github_0'],
@@ -126,6 +129,8 @@ test('picks the account from the command, then from the directory', () => {
     }
     const named = box.run('gh', ['api', 'user'], { cwd: acme, env: { GITHUB_GATEWAY_IDENTITY: 'octo' } });
     assert.equal(token(named), 'PH_github_1');
+    // A number names a context, not an account.
+    assert.equal(token(box.run('gh', ['api', 'user'], { cwd: fork, env: { GITHUB_GATEWAY_IDENTITY: '2' } })), 'PH_github_0');
     assert.notEqual(box.run('gh', ['api', 'user'], { env: { GITHUB_GATEWAY_IDENTITY: 'nobody' } }).status, 0);
   } finally {
     box[Symbol.dispose]();
@@ -142,6 +147,11 @@ test('sends no placeholder when the account is unknown or already chosen', () =>
     assert.equal(token(box.run('gh', ['auth', 'login'], { cwd: acme })), '');
     assert.equal(token(box.run('gh', ['--version'], { cwd: acme })), '');
     assert.equal(token(box.run('gh', ['pr', 'list'], { cwd: acme, env: { GH_TOKEN: 'mine' } })), 'mine');
+    // Accounts are numbered by position, so a missing one must not shift the rest.
+    rmSync(join(box.home, '.config/nix-contexts/0/user'));
+    const shifted = box.run('gh', ['pr', 'list', '-R', 'octo/x'], { cwd: acme });
+    assert.equal(token(shifted), '');
+    assert.match(shifted.stderr, /is incomplete/);
   } finally {
     box[Symbol.dispose]();
   }
