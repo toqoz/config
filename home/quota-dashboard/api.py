@@ -21,12 +21,23 @@ DEFAULT_PROMETHEUS = "http://127.0.0.1:9090"
 DEFAULT_PORT = 3371
 FRESH_SECONDS = 21600
 
-# Same freshness rule as the dashboard: ignore observations older than six
-# hours before picking the per-window maximum across hosts.
-FRESH = (
-    "and on (host_name, service, window, scope) "
-    f"(time() - last_over_time(quota_observed_at_seconds[7d]) < {FRESH_SECONDS})"
+# Same rule as the dashboard. Each window takes the newest observation across
+# hosts, so a host that stopped reading cannot mask another host's current
+# value. That observation stands until its window resets, because usage does
+# not go down before then: a quota that ran out stays listed while nobody can
+# use the tool. Past the reset it only counts while it is under six hours old.
+SAME_SERIES = "and on (host_name, service, window, scope)"
+OBSERVED_AT = "last_over_time(quota_observed_at_seconds[7d])"
+CURRENT = (
+    f"{SAME_SERIES} ({OBSERVED_AT} == on (service, window, scope) group_left() "
+    f"max by (service, window, scope) ({OBSERVED_AT})) "
+    f"{SAME_SERIES} (time() - {OBSERVED_AT} < {FRESH_SECONDS} "
+    "or last_over_time(quota_resets_at_seconds[7d]) > time())"
 )
+
+
+def current(metric: str) -> str:
+    return f"max by (service, window, scope) (last_over_time({metric}[7d]) {CURRENT})"
 
 
 def prometheus_query(base: str, query: str, timeout: float = 10) -> list[dict]:
@@ -133,16 +144,12 @@ def collect(prometheus: str, now: float | None = None) -> dict:
     def query(expression: str) -> list[dict]:
         return prometheus_query(prometheus, expression)
 
-    used = as_vectors(query(f"max by (service, window, scope) (last_over_time(quota_used_percent[7d]) {FRESH})"))
-    resets = as_vectors(
-        query(f"max by (service, window, scope) (last_over_time(quota_resets_at_seconds[7d]) {FRESH})")
-    )
+    used = as_vectors(query(current("quota_used_percent")))
+    resets = as_vectors(query(current("quota_resets_at_seconds")))
     observed = as_vectors(
         query("time() - max by (service, window, scope) (last_over_time(quota_observed_at_seconds[7d]))")
     )
-    windows = as_vectors(
-        query(f"max by (service, window, scope) (last_over_time(quota_window_seconds[7d]) {FRESH})")
-    )
+    windows = as_vectors(query(current("quota_window_seconds")))
     day = query('sum by (service, provider, model) (tokens_window_total{window="1d"})')
     week = query('sum by (service, provider, model) (tokens_window_total{window="7d"})')
     cached = query(

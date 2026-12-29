@@ -61,9 +61,17 @@ Gauges, all carrying `host_name` (OTel resource `host.name`) and
 
 `window` is one of `5h`, `weekly`, `monthly`, `spend`.
 
-**Quotas are not summed across hosts.** They are account level, so the
-dashboard uses `max by (...)`. Token/cost counters from OTel are per host and
-can be summed, which is why `host_name` is always attached.
+**Quotas are not summed across hosts.** They are account level, so each window
+takes the newest observation from any host. Token/cost counters from OTel are
+per host and can be summed, which is why `host_name` is always attached.
+
+**An observation stands until its window resets.** Codex is only read from its
+own logs and the Claude token expires when Claude Code is idle, so a tool that
+ran out of quota also stops being observed. Usage does not go down before the
+reset, so the last value stays listed until then, however old it is; the `経過`
+column and `age_seconds` show the age. After the reset the old value says
+nothing, so it only counts while it is under six hours old. A quota that the
+provider resets early keeps its old value until the tool runs again.
 
 ## API
 
@@ -88,8 +96,8 @@ curl -s https://forge01.<tailnet>.ts.net:3371/quota | jq .
 }
 ```
 
-It reuses the dashboard's rules (account-level maximum across hosts, six-hour
-freshness cut-off, `elapsed_percent` from the window length). Prometheus is
+It reuses the dashboard's rules (newest observation across hosts, kept until
+the window resets, `elapsed_percent` from the window length). Prometheus is
 published on `127.0.0.1:9090` for it, and the API is loopback-only plus
 `tailscale serve --https=3371`.
 

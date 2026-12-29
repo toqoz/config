@@ -10,6 +10,7 @@ and apps.
 | remilis | aarch64-darwin | toqoz | Development and desktop |
 | forge01 | aarch64-darwin | agent | Development subset |
 | ras01 | aarch64-linux | nixos | Raspberry Pi 3B running object storage and the GitHub gateway |
+| harbor01 | x86_64-linux | nixos | GMKtec G3S with an encrypted disk |
 
 ## Set up
 
@@ -100,21 +101,42 @@ available on `aarch64-linux`.
 | App | Run on | Applies | Use for |
 | --- | ------ | ------- | ------- |
 | `build-<host>` | Either Mac | Nothing; it only builds this checkout | Checking a change |
-| `switch-<host>` | The target Mac | This checkout, with sudo | remilis, first activations, and the forge01 changes listed below |
+| `switch-<host>` | The target Mac | This checkout, with sudo | First activations and the changes listed below |
+| `deploy-remilis` | remilis | GitHub's `main`, as root under launchd, started with sudo | Routine remilis updates |
 | `deploy-forge01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine forge01 updates |
 
-For remilis, run `git pull --ff-only` in its checkout, then `nix run .#switch-remilis`.
+For a routine update, push integrated changes, then run the host's deploy app from that host:
 
-For forge01, push integrated changes, then run on remilis:
+```sh
+	nix run .#deploy-remilis
+```
+
+For forge01, run from remilis:
 
 ```sh
 	nix run .#deploy-forge01
 ```
 
-It lists the commits since the last deploy, fast-forwards the checkout on forge01, which some settings link into,
-starts the launchd job `net.toqoz.nix-deploy` there, and prints the job's log until the switch ends.
-The job keeps running if the connection drops; its log is `/var/log/nix-deploy.log` on forge01.
+Each deploy lists the commits since the last deploy, fast-forwards the checkout, starts the launchd job `net.toqoz.nix-deploy`, and prints the job's log until the switch ends.
+The job keeps running if the terminal or connection drops; its log is `/var/log/nix-deploy.log`.
 If the checkout is not on a clean `main`, the deploy continues with a warning and the linked settings stay as they are.
+
+`deploy-remilis` asks for Touch ID or the password through `sudo -k` on every run.
+Coding agents run as `toqoz` too, so that prompt is the boundary that keeps them from applying `main` as root; do not add a passwordless rule for `toqoz`.
+
+### Set up deploys to remilis
+
+Do this once, on remilis.
+
+1. Run `git pull --ff-only` and `nix run .#switch-remilis`.
+2. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
+   Press Cmd+Shift+G and choose `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy`.
+   macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
+3. Check that `nix run .#deploy-remilis` asks for Touch ID or the password.
+   Coding agents run as `toqoz`, so this prompt, not a passwordless rule, is what keeps them from starting the job.
+
+The job holds its own access, so it no longer depends on the terminal app.
+Keep the terminal's Full Disk Access if you still run `switch-remilis` for app-bundle changes.
 
 ### Set up deploys to forge01
 
@@ -141,14 +163,18 @@ Do this once, on forge01's screen (Screen Sharing works).
 	sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
    ```
 
-### When to switch on forge01 instead
+### When to switch instead of deploying
 
-Use the same `switch-forge01` on forge01's screen for:
+Use `switch-<host>` for:
 
 - a change to the job's launchd settings or launcher in [darwin/deploy](darwin/deploy/default.nix)
 - an activation that needs a password, such as when an Xcode update is pending in the App Store
+- on remilis, trying uncommitted changes before pushing. A deploy applies GitHub's `main` and leaves the checkout's uncommitted changes alone
 
-Background: [docs/decisions/006-forge01-launchd-deploy.md](docs/decisions/006-forge01-launchd-deploy.md).
+On remilis, `switch-remilis` needs the terminal app to have Full Disk Access, because activation runs inside that terminal.
+
+Background: [docs/decisions/006-forge01-launchd-deploy.md](docs/decisions/006-forge01-launchd-deploy.md) and
+[docs/decisions/007-remilis-launchd-deploy.md](docs/decisions/007-remilis-launchd-deploy.md).
 
 ## Clean up
 
@@ -229,6 +255,9 @@ Updating `flake.lock` does not update local package pins.
 | `home-manager` | [nix-community/home-manager](https://github.com/nix-community/home-manager) |
 | `nix-darwin` | [nix-darwin/nix-darwin](https://github.com/nix-darwin/nix-darwin) |
 | `sops-nix` | [Mic92/sops-nix](https://github.com/Mic92/sops-nix), secrets on both systems |
+| `nixos-hardware` | [NixOS/nixos-hardware](https://github.com/NixOS/nixos-hardware), Intel CPU and SSD profiles for harbor01 |
+| `disko` | [nix-community/disko](https://github.com/nix-community/disko), disk layout for harbor01 |
+| `lanzaboote` | [nix-community/lanzaboote](https://github.com/nix-community/lanzaboote), Secure Boot for harbor01, release tag |
 | `llm-agents` | [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) |
 | `agent-skills` | [Kyure-A/agent-skills-nix](https://github.com/Kyure-A/agent-skills-nix), skill deployment module |
 | `android-nixpkgs` | [tadfisher/android-nixpkgs](https://github.com/tadfisher/android-nixpkgs), `stable` |
@@ -248,7 +277,7 @@ Skill selection and local adaptations live in
 
 For changes in this repository, build each affected host, run `nix flake check`
 and `node --test t/*.test.mts`, then commit. Apply committed changes from `main`
-with `switch-remilis` and `deploy-forge01`.
+with `deploy-remilis` and `deploy-forge01`.
 
 Some updates require work outside this repository:
 
@@ -272,6 +301,7 @@ Unless noted below, these packages have no configured app self-update path.
 | modern-web-guidance | [Package](packages/modern-web-guidance.nix) |
 | ntn | [Package](packages/ntn.nix) |
 | syno | [Package](packages/syno.nix) |
+| taildef | [Package](packages/taildef.nix) |
 | vite-plus | [Package](packages/vite-plus.nix) |
 | deepseek-harness, dedicated Node and pnpm | [Module](home/deepseek-harness/default.nix) |
 | tailscale-serve | [Wrapper](packages/tailscale-serve.nix) |

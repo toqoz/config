@@ -1,10 +1,10 @@
 # Names shared by the launchd job on the target Mac (./default.nix) and the
-# `deploy-<host>` flake app that starts it from another Mac (flake.nix).
+# `deploy-<host>` flake app that starts it (flake.nix).
+#
+# The account allowed to start the job is per host and lives in
+# `my.nixDeploy.user`; it is not a job-wide constant.
 rec {
   label = "net.toqoz.nix-deploy";
-  # The only account that may start the job. It is created by hand (README.md)
-  # because nix-darwin creates users without setting a password.
-  user = "deploy";
   repo = "toqoz/config";
   branch = "main";
   log = "/var/log/nix-deploy.log";

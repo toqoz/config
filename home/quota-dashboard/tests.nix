@@ -10,8 +10,9 @@ in
     touch "$out"
   '';
 
-  api = pkgs.runCommand "quota-dashboard-api-tests" { nativeBuildInputs = [ python ]; } ''
+  api = pkgs.runCommand "quota-dashboard-api-tests" { nativeBuildInputs = [ python pkgs.prometheus.cli ]; } ''
     cp ${./api.py} api.py
+    cp -r ${./dashboards} dashboards
     cp ${./test_api.py} test_api.py
     python3 -m unittest -v test_api.py
     touch "$out"

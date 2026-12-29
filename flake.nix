@@ -2,6 +2,18 @@
   description = "Home Manager configuration of toqoz";
 
   inputs = {
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     home-manager = {
       url = "github:nix-community/home-manager";
@@ -48,6 +60,9 @@
       home-manager,
       nix-darwin,
       sops-nix,
+      nixos-hardware,
+      disko,
+      lanzaboote,
       llm-agents,
       agent-skills,
       anthropic-skills,
@@ -84,6 +99,7 @@
       mkDeployCommand = host:
         let
           job = import ./darwin/deploy/job.nix;
+          inherit (self.darwinConfigurations.${host}.config.my.nixDeploy) user;
           inherit (import (./hosts + "/${host}")) username;
         in
         pkgs.writeShellApplication {
@@ -93,7 +109,29 @@
             export DEPLOY_LABEL=${job.label} DEPLOY_LOG=${job.log} DEPLOY_REVISION=${job.revision}
             export DEPLOY_REPO=${job.repo} DEPLOY_BRANCH=${job.branch}
             export DEPLOY_CHECKOUT=src/github.com/ToQoz/config
-            exec bash ${./scripts/deploy-darwin.sh} ${job.user}@${host} ${username}@${host}
+            exec bash ${./scripts/deploy-darwin.sh} ${user}@${host} ${username}@${host}
+          '';
+        };
+
+      # Start the on-demand switch job of this Mac, which runs it under launchd
+      # as root. The kickstart itself needs sudo, so it asks the account for
+      # Touch ID or its password.
+      mkLocalDeployCommand = host:
+        let
+          job = import ./darwin/deploy/job.nix;
+        in
+        pkgs.writeShellApplication {
+          name = "deploy-${host}";
+          runtimeInputs = [ pkgs.bash pkgs.git pkgs.coreutils ];
+          text = ''
+            if [ "$(hostname -s)" != "${host}" ]; then
+              echo "deploy-${host} starts the job on ${host}; run it there" >&2
+              exit 1
+            fi
+            repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+            export DEPLOY_LABEL=${job.label} DEPLOY_LOG=${job.log} DEPLOY_REVISION=${job.revision}
+            export DEPLOY_REPO=${job.repo} DEPLOY_BRANCH=${job.branch}
+            exec bash ${./scripts/deploy-local.sh} "$repo_root"
           '';
         };
 
@@ -213,6 +251,7 @@
       mkNixosHost =
         { username, nixosModule, homeModule }:
         nixpkgs.lib.nixosSystem {
+          specialArgs = { inherit nixos-hardware disko lanzaboote; };
           modules = [
             nixosModule
             sops-nix.nixosModules.sops
@@ -255,6 +294,10 @@
         deploy-forge01 = {
           type = "app";
           program = "${mkDeployCommand "forge01"}/bin/deploy-forge01";
+        };
+        deploy-remilis = {
+          type = "app";
+          program = "${mkLocalDeployCommand "remilis"}/bin/deploy-remilis";
         };
         gc = {
           type = "app";
@@ -323,6 +366,7 @@
       # owned by nix-installer there and no Linux builder is configured.
       nixosConfigurations = nixpkgs.lib.mapAttrs (_: mkNixosHost) {
         ras01 = import ./hosts/ras01;
+        harbor01 = import ./hosts/harbor01;
       };
     };
 }

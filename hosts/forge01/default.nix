@@ -19,6 +19,14 @@
       localHostName = "forge01";
       computerName = "forge01";
     };
+
+    # Coding agents run as `agent` and can push to `main`, so the job is started
+    # by a separate account and that account gets the one passwordless command.
+    my.nixDeploy = {
+      host = "forge01";
+      user = "deploy";
+      passwordless = true;
+    };
   };
 
   homeModule = { ... }:
