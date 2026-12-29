@@ -19,20 +19,20 @@ On the target Apple Silicon Mac, install any missing prerequisites:
 1. Install Xcode Command Line Tools and wait for installation to finish.
 
    ```sh
-	xcode-select --install
+   xcode-select --install
    ```
 
 2. Install [Homebrew](https://brew.sh/) into `/opt/homebrew`.
 
    ```sh
-	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-	eval "$(/opt/homebrew/bin/brew shellenv)"
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   eval "$(/opt/homebrew/bin/brew shellenv)"
    ```
 
 3. Install Nix with the [NixOS community installer](https://github.com/NixOS/nix-installer).
 
    ```sh
-	curl -sSfL https://artifacts.nixos.org/nix-installer | sh -s -- install --enable-flakes
+   curl -sSfL https://artifacts.nixos.org/nix-installer | sh -s -- install --enable-flakes
    ```
 
    Open a new terminal before continuing.
@@ -42,9 +42,9 @@ Keep the installer's `!include nix.custom.conf` directive in `/etc/nix/nix.conf`
 Clone only if this checkout does not already exist. Keep it at this path because some tool configurations link into it.
 
 ```sh
-	mkdir -p "$HOME/src/github.com/ToQoz"
-	git clone https://github.com/toqoz/config.git "$HOME/src/github.com/ToQoz/config"
-	cd "$HOME/src/github.com/ToQoz/config"
+mkdir -p "$HOME/src/github.com/ToQoz"
+git clone https://github.com/toqoz/config.git "$HOME/src/github.com/ToQoz/config"
+cd "$HOME/src/github.com/ToQoz/config"
 ```
 
 Back up existing Git, shell, Codex, and skill configuration before the first activation.
@@ -66,9 +66,9 @@ Homebrew commands later in the same activation refuse to run until the license i
 Select Xcode, accept its license, download the iOS platform, then run the same `switch-<host>` command again:
 
 ```sh
-	sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-	sudo xcodebuild -license accept
-	xcodebuild -downloadPlatform iOS
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+sudo xcodebuild -license accept
+xcodebuild -downloadPlatform iOS
 ```
 
 On either host, open a new terminal after activation so new session variables such as `JAVA_HOME` and `ANDROID_NDK_HOME` take effect.
@@ -79,7 +79,7 @@ Log into services separately on each Mac. Do not copy tokens, SSH private keys, 
 From the checkout on ras01, build the NixOS configuration without activation:
 
 ```sh
-	nix run .#build-ras01
+nix run .#build-ras01
 ```
 
 The app supports `aarch64-linux` and `aarch64-darwin`. Building from a Mac
@@ -90,7 +90,7 @@ To build and apply the configuration on ras01, run from the integrated
 `main` checkout:
 
 ```sh
-	nix run .#switch-ras01
+nix run .#switch-ras01
 ```
 
 This command uses sudo and changes the running system. The switch app is
@@ -108,13 +108,13 @@ available on `aarch64-linux`.
 For a routine update, push integrated changes, then run the host's deploy app from that host:
 
 ```sh
-	nix run .#deploy-remilis
+nix run .#deploy-remilis
 ```
 
 For forge01, run from remilis:
 
 ```sh
-	nix run .#deploy-forge01
+nix run .#deploy-forge01
 ```
 
 Each deploy lists the commits since the last deploy, fast-forwards the checkout, starts the launchd job `net.toqoz.nix-deploy`, and prints the job's log until the switch ends.
@@ -146,8 +146,8 @@ Do this once, on forge01's screen (Screen Sharing works).
    deploys never use it, and with an empty one any local account could become `deploy`.
 
    ```sh
-	sudo sysadminctl -addUser deploy -fullName "Nix deploy" -home /var/empty -shell /bin/sh -password -
-	sudo dscl . -create /Users/deploy IsHidden 1
+   sudo sysadminctl -addUser deploy -fullName "Nix deploy" -home /var/empty -shell /bin/sh -password -
+   sudo dscl . -create /Users/deploy IsHidden 1
    ```
 
 2. Run `git pull --ff-only` and `nix run .#switch-forge01`.
@@ -159,8 +159,8 @@ Do this once, on forge01's screen (Screen Sharing works).
    so if one succeeds, they can apply their own changes as root.
 
    ```sh
-	ssh deploy@forge01 true
-	sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
+   ssh deploy@forge01 true
+   sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
    ```
 
 ### When to switch instead of deploying
@@ -181,7 +181,7 @@ Background: [docs/decisions/006-forge01-launchd-deploy.md](docs/decisions/006-fo
 On a Mac, free disk space in the Nix store:
 
 ```sh
-	nix run .#gc
+nix run .#gc
 ```
 
 This command uses sudo. It keeps the latest 3 system generations for
@@ -208,10 +208,10 @@ Claude Code and Codex each keep their own MCP sign-in, so sign in to both Figma 
 `Figma_0` and `Figma_1` are separate Figma accounts.
 
 ```sh
-	ssh -t agent@forge01 claude mcp login Figma_0
-	ssh -t agent@forge01 claude mcp login Figma_1
-	ssh -t agent@forge01 codex mcp login Figma_0 --no-browser
-	ssh -t agent@forge01 codex mcp login Figma_1 --no-browser
+ssh -t agent@forge01 claude mcp login Figma_0
+ssh -t agent@forge01 claude mcp login Figma_1
+ssh -t agent@forge01 codex mcp login Figma_0 --no-browser
+ssh -t agent@forge01 codex mcp login Figma_1 --no-browser
 ```
 
 After signing in, the browser fails to load a `localhost` redirect.
@@ -327,5 +327,5 @@ Cask policies checked on 2026-12-24. Definitions live in `darwin/apps/` and
 To force an update when an app updater falls behind:
 
 ```sh
-	brew upgrade --cask --greedy <name>
+brew upgrade --cask --greedy <name>
 ```
