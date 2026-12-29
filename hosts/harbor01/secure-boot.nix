@@ -1,0 +1,11 @@
+{ lanzaboote, lib, ... }:
+{
+  imports = [ lanzaboote.nixosModules.lanzaboote ];
+
+  # lanzaboote takes over the systemd-boot settings.
+  boot.loader.systemd-boot.enable = lib.mkForce false;
+  boot.lanzaboote = {
+    enable = true;
+    pkiBundle = "/var/lib/sbctl";
+  };
+}
