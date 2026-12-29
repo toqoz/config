@@ -13,7 +13,7 @@ remilis と forge01 の gh と git は、harbor01 のゲートウェイを通っ
 1. **harbor01 に適用する。** harbor01 で実行する。
 
    ```sh
-	cd ~/src/github.com/toqoz/config && git pull
+	cd ~/src/github.com/toqoz/config && git switch main && git pull
 	sudo nixos-rebuild switch --flake .#harbor01
    ```
 

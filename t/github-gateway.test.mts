@@ -194,7 +194,7 @@ test('derives the tunnel from the files clawpatrol join writes', () => {
 
     mkdirSync(join(box.home, '.config/clawpatrol'), { recursive: true });
     mkdirSync(join(box.home, '.clawpatrol'));
-    writeFileSync(join(box.home, '.config/clawpatrol/wg.conf'), '[Interface]\nPrivateKey = k\nDNS = 9.9.9.9\n\n[Peer]\nEndpoint = ras01:51820\n');
+    writeFileSync(join(box.home, '.config/clawpatrol/wg.conf'), '[Interface]\nPrivateKey = k\nDNS = 9.9.9.9\n\n[Peer]\nEndpoint = harbor01:51820\n');
     writeFileSync(join(box.home, '.clawpatrol/ca.crt'), 'gateway-ca\n');
     const result = box.run('tunnel', []);
     assert.equal(result.status, 0, result.stderr);
