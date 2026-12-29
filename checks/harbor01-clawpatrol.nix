@@ -81,7 +81,7 @@ let
       (mutation ''deleteBranchProtectionRule(input: {}) { clientMutationId }'')
     ]
     ++ everywhere (hold "repository-settings") [
-      (request "DELETE" "/repos/kidscannon/study")
+      (request "DELETE" "/repos/example/repo")
       (request "PATCH" "/repos/toqoz/whit")
       (request "PATCH" "/repos/toqoz/config")
       (request "PUT" "/repos/toqoz/whit/actions/secrets/TOKEN")
