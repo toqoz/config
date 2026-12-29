@@ -1,12 +1,11 @@
-# Contract of ras01's GitHub gateway: where it can be reached, how it runs, and
+# Contract of harbor01's GitHub gateway: where it can be reached, how it runs, and
 # what the policy allows. The policy cases replay requests through Claw Patrol's
 # own matcher, so a rule that stops matching fails here.
-{ pkgs, lib, ras01, forge }:
+{ pkgs, lib, harbor01, machines }:
 let
-  cfg = ras01.services.clawpatrol;
-  service = ras01.systemd.services.clawpatrol.serviceConfig;
-  firewall = ras01.networking.firewall;
-  agent = forge.launchd.agents.github-gateway.config;
+  cfg = harbor01.services.clawpatrol;
+  service = harbor01.systemd.services.clawpatrol.serviceConfig;
+  firewall = harbor01.networking.firewall;
   clawpatrol = pkgs.callPackage ../packages/clawpatrol.nix { };
 
   # Node IDs of a pull request in toqoz/config and of one elsewhere.
@@ -28,23 +27,28 @@ let
   graphql = body: request "POST" "/graphql" // { body = builtins.toJSON body; };
   mutation = text: graphql { query = "mutation { ${text} }"; };
 
-  denied = rule: requests: map (r: { inherit rule; request = r; }) requests;
-  allowed = map (r: { rule = null; request = r; });
+  verdict = verdict: rule: map (request: { inherit verdict rule request; });
+  denied = verdict "deny";
+  # Held until the owner decides in the dashboard.
+  held = verdict "approve";
+  allowed = verdict "allow" null;
 
   cases =
-    denied "config-main-push" [
+    held "config-main-push" [
       (git "/toqoz/config.git/git-receive-pack" "refs/heads/main")
       (git "/ToQoz/Config/git-receive-pack" "refs/heads/main")
+    ]
+    ++ denied "config-push-encoded" [
       (git "/toqoz/config.git/git-receive-pack" "refs/heads/x" // { headers.Content-Encoding = [ "gzip" ]; })
     ]
-    ++ denied "config-api-writes" [
+    ++ held "config-api-writes" [
       (request "PUT" "/repos/toqoz/config/pulls/3/merge")
       (request "PATCH" "/repos/ToQoz/config/git/refs/heads/main")
       (request "PUT" "/repos/toqoz/config/contents/flake.nix")
       (request "POST" "/repos/toqoz/config/merges")
       (request "PATCH" "/repos/toqoz/config")
     ]
-    ++ denied "config-merge" [
+    ++ held "config-merge" [
       (graphql (merge configPr))
       (graphql (autoMerge configPr))
       # An ID in the old format does not say which repository it is in.
@@ -55,13 +59,15 @@ let
       (mutation ''m: enablePullRequestAutoMerge(input: {pullRequestId: "${otherPr}"}) { clientMutationId }'')
       (graphql (merge otherPr // { query = "${(merge otherPr).query} "; }))
     ]
-    ++ denied "graphql-branch-and-settings" [
+    ++ denied "graphql-branch" [
       (mutation ''updateRef(input: {refId: "x", oid: "y"}) { clientMutationId }'')
       (mutation ''createCommitOnBranch(input: {}) { clientMutationId }'')
+    ]
+    ++ held "graphql-settings" [
       (mutation ''updateRepository(input: {}) { clientMutationId }'')
       (mutation ''deleteBranchProtectionRule(input: {}) { clientMutationId }'')
     ]
-    ++ denied "repository-settings" [
+    ++ held "repository-settings" [
       (request "DELETE" "/repos/kidscannon/study")
       (request "PATCH" "/repos/toqoz/whit")
       (request "PUT" "/repos/toqoz/whit/actions/secrets/TOKEN")
@@ -99,7 +105,7 @@ let
     };
     match = {
       endpoint = "https.github";
-      verdict = if case.rule == null then "allow" else "deny";
+      inherit (case) verdict;
     } // lib.optionalAttrs (case.rule != null) { inherit (case) rule; };
   };
   fixtures = lib.listToAttrs (lib.imap1
@@ -123,13 +129,18 @@ assert lib.assertMsg (
   service.User == "clawpatrol"
   && service.StateDirectoryMode == "0700"
   && service.NoNewPrivileges
-  && !(lib.elem "clawpatrol" ras01.users.users.nixos.extraGroups)
+  && !(lib.elem "clawpatrol" harbor01.users.users.nixos.extraGroups)
 ) "the tokens must be readable by the gateway's own account only";
 assert lib.assertMsg (
-  lib.hasAttr "${forge.home.homeDirectory}/.config/clawpatrol/wg.conf" agent.KeepAlive.PathState
-  && lib.any (include: lib.hasSuffix "/github-gateway/gitconfig" include.path) forge.programs.git.includes
-) "forge01 must follow the gateway only after it has joined";
-pkgs.runCommand "ras01-clawpatrol-contract"
+  lib.all
+    (home:
+      lib.hasAttr "${home.home.homeDirectory}/.config/clawpatrol/wg.conf"
+        home.launchd.agents.github-gateway.config.KeepAlive.PathState
+      && lib.any (include: include.path == "~/.local/state/github-gateway/gitconfig")
+        home.programs.git.includes)
+    machines
+) "a machine must follow the gateway only after it has joined";
+pkgs.runCommand "harbor01-clawpatrol-contract"
   {
     nativeBuildInputs = [ clawpatrol ];
     passthru = { inherit fixtures; };

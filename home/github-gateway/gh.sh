@@ -1,4 +1,4 @@
-# gh, sent through the GitHub gateway on ras01.
+# gh, sent through the GitHub gateway on harbor01.
 #
 # The gateway holds the tokens. This wrapper decides which account a command is
 # for and puts that account's placeholder in GH_TOKEN; the gateway swaps it for
@@ -13,7 +13,7 @@ real_gh=@gh@
 real_git=@git@
 proxy=http://127.0.0.1:@port@
 contexts=$HOME/.config/nix-contexts
-state=${XDG_STATE_HOME:-$HOME/.local/state}/github-gateway
+state=$HOME/.local/state/github-gateway
 
 [ -e "$state/gitconfig" ] || exec "$real_gh" "$@"
 

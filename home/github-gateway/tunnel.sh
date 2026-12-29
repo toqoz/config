@@ -9,7 +9,7 @@ umask 077
 
 wg_conf=$HOME/.config/clawpatrol/wg.conf
 ca=$HOME/.clawpatrol/ca.crt
-state=${XDG_STATE_HOME:-$HOME/.local/state}/github-gateway
+state=$HOME/.local/state/github-gateway
 
 mkdir -p "$state"
 if [ ! -s "$wg_conf" ] || [ ! -s "$ca" ]; then

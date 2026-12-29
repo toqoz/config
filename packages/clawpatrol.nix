@@ -3,9 +3,13 @@
 let
   version = "0.5.16";
 
-  # Upstream's release binaries. ras01 has too little memory to build it, and
-  # the hashes come from the SHA256SUMS file of the same release.
+  # Upstream's release binaries, with the hashes from the SHA256SUMS file of the
+  # same release.
   sources = {
+    x86_64-linux = {
+      name = "clawpatrol-linux-amd64";
+      hash = "sha256-UzjETc/jwFmwHmQjP6W9lEDYCq7NjSjeKyxh+WkmdAc=";
+    };
     aarch64-linux = {
       name = "clawpatrol-linux-arm64";
       hash = "sha256-zeboswBJsqgklIfXHqApJx6Kj+4DxVdW9PtHSZa+qQg=";

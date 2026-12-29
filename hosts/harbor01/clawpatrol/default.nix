@@ -1,4 +1,4 @@
-# GitHub gateway for the machines that run coding agents. The policy and the
+# GitHub gateway for the machines that use gh and git. The policy and the
 # reasons for its rules are in ./gateway.hcl.
 { ... }:
 {

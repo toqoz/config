@@ -1,4 +1,4 @@
-# git for a machine that sends github.com through the gateway on ras01.
+# git for a machine that sends github.com through the gateway on harbor01.
 #
 # Claw Patrol 0.5.16 recognizes a Git request by the .git in its path and sends
 # every other one with a Bearer token, which github.com refuses for Git. Remotes
@@ -7,7 +7,7 @@
 set -euo pipefail
 
 real_git=@git@
-state=${XDG_STATE_HOME:-$HOME/.local/state}/github-gateway
+state=$HOME/.local/state/github-gateway
 
 [ -e "$state/gitconfig" ] || exec "$real_git" "$@"
 

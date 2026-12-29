@@ -87,9 +87,8 @@ in
       environment = {
         HOME = stateDir;
         # The WireGuard buffers grow without bound unless the garbage collector
-        # is told to stop them. Three parallel 180 MB clones peaked at 756 MB
-        # without a limit and stay below 285 MB with 256MiB.
-        GOMEMLIMIT = "192MiB";
+        # is told to stop them. Three parallel 180 MB clones peaked at 756 MB.
+        GOMEMLIMIT = "1GiB";
       };
       serviceConfig = {
         User = "clawpatrol";
@@ -100,8 +99,8 @@ in
         ExecStart = lib.getExe start;
         Restart = "always";
         RestartSec = 5;
-        MemoryHigh = "256M";
-        MemoryMax = "320M";
+        MemoryHigh = "1536M";
+        MemoryMax = "2G";
 
         CapabilityBoundingSet = "";
         NoNewPrivileges = true;

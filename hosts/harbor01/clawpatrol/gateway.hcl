@@ -1,24 +1,27 @@
-# Claw Patrol policy for ras01. Every value here is public: tokens live in the
+# Claw Patrol policy on harbor01. Every value here is public: tokens live in the
 # gateway's own database, and the placeholders only name an identity.
 #
 # Identity N is ~/.config/nix-contexts/N (git.sops.yaml), so home/github-gateway
 # picks a placeholder without this file knowing any organization.
 #
-# The rules keep agents that share the owner's GitHub accounts from changing
-# this repository's main, which forge01 deploys as root, and from changing who
-# controls a repository. Everything else stays allowed.
+# Rules describe operations, not machines, so a new machine needs no new rule.
+# What only the owner should do waits for the owner's approval in the dashboard,
+# whoever started it: on remilis agents run as the owner's own account, and the
+# gateway cannot tell the two apart. A request that hides what it does is denied.
 
 gateway {
   state_dir        = "/var/lib/clawpatrol"
   dashboard_listen = "0.0.0.0:8080" # the firewall opens it on the tailnet only
-  public_url       = "http://ras01.tail99f21.ts.net:8080"
+  public_url       = "http://harbor01.tail99f21.ts.net:8080"
   telemetry        = false
 
-  # The SD card has a write budget, and captured bodies may hold private code.
+  # Captured bodies may hold private code.
   actions_keep = "72h"
   session_keep = "72h"
   limits {
     body_storage = "1KiB"
+    # A push larger than this is denied, because the rules cannot read it.
+    body_buffer  = "16MiB"
   }
 
   wireguard {
@@ -46,13 +49,20 @@ credential "github_oauth" "github-3" { endpoint = https.github }
 
 # No fallback credential: a request without a placeholder stays anonymous
 # instead of going out as whichever account comes first.
-profile "agents" {
+profile "default" {
   credentials = [
     { placeholder = "PH_github_0", credential = github_oauth.github-0 },
     { placeholder = "PH_github_1", credential = github_oauth.github-1 },
     { placeholder = "PH_github_2", credential = github_oauth.github-2 },
     { placeholder = "PH_github_3", credential = github_oauth.github-3 },
   ]
+}
+
+# The request stays open until the owner decides, then goes out or gets a 403.
+# Approving one whose client has already given up still sends it.
+approver "human_approver" "owner" {
+  channel = "" # dashboard only
+  timeout = 300
 }
 
 # ── toqoz/config main ────────────────────────────────────────────────
@@ -62,10 +72,22 @@ rule "config-main-push" {
   condition = <<-CEL
     http.method == 'POST'
     && http.path.matches(r'(?i)^/+toqoz/config(\.git)?/git-receive-pack$')
-    && ('Content-Encoding' in http.headers || http.body.contains('refs/heads/main'))
+    && !('Content-Encoding' in http.headers)
+    && http.body.contains('refs/heads/main')
+  CEL
+  approve   = [human_approver.owner]
+  reason    = "Changing toqoz/config main needs the owner's approval in the dashboard."
+}
+
+rule "config-push-encoded" {
+  endpoint  = https.github
+  condition = <<-CEL
+    http.method == 'POST'
+    && http.path.matches(r'(?i)^/+toqoz/config(\.git)?/git-receive-pack$')
+    && 'Content-Encoding' in http.headers
   CEL
   verdict   = "deny"
-  reason    = "toqoz/config main is changed by the owner only. Push a branch and open a pull request."
+  reason    = "Push to toqoz/config without compressing the request, so that the branch can be read."
 }
 
 # An allowlist, because a branch can move through many REST paths.
@@ -76,13 +98,13 @@ rule "config-api-writes" {
     && http.path.matches(r'(?i)^/+repos/toqoz/config(/|$)')
     && !http.path.matches(r'(?i)^/+repos/toqoz/config/(issues(/.*)?|labels(/.*)?|pulls(/[0-9]+(/(comments|reviews|requested_reviewers)(/.*)?)?|/comments/.*)?)$')
   CEL
-  verdict   = "deny"
-  reason    = "Only pull requests, issues, and comments may be written in toqoz/config from here. The owner merges."
+  approve   = [human_approver.owner]
+  reason    = "Writes to toqoz/config other than pull requests, issues, and comments need the owner's approval in the dashboard."
 }
 
 # A merge names its pull request by node ID alone. The ID starts with the
 # repository's numeric ID (417327441), so the prefix below covers every pull
-# request of toqoz/config. Older IDs do not carry it and are refused outright.
+# request of toqoz/config. Older IDs do not carry it, so they are treated alike.
 rule "config-merge" {
   endpoint  = https.github
   priority  = 10
@@ -93,8 +115,8 @@ rule "config-merge" {
     && (http.body_json.variables.input.pullRequestId.startsWith('PR_kwDOGN_pUc')
         || !http.body_json.variables.input.pullRequestId.startsWith('PR_kwDO'))
   CEL
-  verdict   = "deny"
-  reason    = "Pull requests in toqoz/config are merged by the owner."
+  approve   = [human_approver.owner]
+  reason    = "Merging in toqoz/config needs the owner's approval in the dashboard."
 }
 
 # The rule above reads the ID from the variables, so a merge written any other
@@ -113,15 +135,26 @@ rule "merge-form" {
 
 # ── every repository ─────────────────────────────────────────────────
 
-rule "graphql-branch-and-settings" {
+rule "graphql-branch" {
   endpoint  = https.github
   condition = <<-CEL
     http.path.matches(r'(?i)^/+graphql/*$')
     && http.method == 'POST'
-    && http.body_json.query.matches(r'\b(updateRefs?|deleteRef|createCommitOnBranch|mergeBranch|updateRepository|archiveRepository|unarchiveRepository|(create|update|delete)(BranchProtectionRule|RepositoryRuleset|Environment|DeployKey)|addCollaborator|removeCollaborator)\b')
+    && http.body_json.query.matches(r'\b(updateRefs?|deleteRef|createCommitOnBranch|mergeBranch)\b')
   CEL
   verdict   = "deny"
-  reason    = "Branches move with git push, and repository settings are changed by the owner."
+  reason    = "Move branches with git push."
+}
+
+rule "graphql-settings" {
+  endpoint  = https.github
+  condition = <<-CEL
+    http.path.matches(r'(?i)^/+graphql/*$')
+    && http.method == 'POST'
+    && http.body_json.query.matches(r'\b(updateRepository|archiveRepository|unarchiveRepository|(create|update|delete)(BranchProtectionRule|RepositoryRuleset|Environment|DeployKey)|addCollaborator|removeCollaborator)\b')
+  CEL
+  approve   = [human_approver.owner]
+  reason    = "Repository settings need the owner's approval in the dashboard."
 }
 
 rule "repository-settings" {
@@ -130,8 +163,8 @@ rule "repository-settings" {
     !(http.method in ['GET', 'HEAD'])
     && http.path.matches(r'(?i)^/+repos/[^/]+/[^/]+/*($|(transfer|collaborators|invitations|keys|hooks|rulesets|environments|actions/(permissions|secrets|runners|oidc)|dependabot/secrets|codespaces/secrets)(/|$)|branches/.+/(protection|rename)(/|$))')
   CEL
-  verdict   = "deny"
-  reason    = "Repository settings, access, and secrets are changed by the owner."
+  approve   = [human_approver.owner]
+  reason    = "Repository settings, access, and secrets need the owner's approval in the dashboard."
 }
 
 # /repositories/<id> is an alias of /repos/<owner>/<name> that names no owner.

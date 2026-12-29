@@ -1,13 +1,12 @@
-# gh and git on a machine where agents share the owner's GitHub accounts: both
-# go through Claw Patrol on ras01, which holds the tokens and applies the rules
-# in hosts/ras01/clawpatrol/gateway.hcl. See docs/decisions/007.
+# gh and git through Claw Patrol on harbor01, which holds the GitHub tokens and
+# applies the rules in hosts/harbor01/clawpatrol/gateway.hcl. Nothing here is
+# specific to a machine. See docs/decisions/008.
 #
 # Importing this changes nothing until `clawpatrol join` has written its files;
 # the scripts then switch over by themselves.
 { config, lib, pkgs, ... }:
 let
   port = "3781";
-  stateDir = "${config.xdg.stateHome}/github-gateway";
 
   script = name: file: values: pkgs.writeShellApplication {
     inherit name;
@@ -48,8 +47,9 @@ in
 
   programs.git = {
     package = lib.mkForce (import ../git-shared.nix { inherit pkgs git; }).package;
-    # Git skips a missing include, so this waits for the join as well.
-    includes = [{ path = "${stateDir}/gitconfig"; }];
+    # Git skips a missing include, so this waits for the join as well. The path
+    # names no home directory, which keeps the file the same on every host.
+    includes = [{ path = "~/.local/state/github-gateway/gitconfig"; }];
   };
 
   launchd.agents.github-gateway = {

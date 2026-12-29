@@ -37,7 +37,6 @@
       ../../home/agents/mcp.nix
       ../../home/agents/codex/app-server.nix
       ../../home/deepseek-harness
-      ../../home/github-gateway
       ../../home/quota-dashboard
       ../../home/t3code.nix
     ];

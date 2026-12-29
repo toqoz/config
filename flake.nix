@@ -345,10 +345,13 @@
               inherit pkgs lib;
               ras01 = self.nixosConfigurations.ras01.config;
             };
-            ras01-clawpatrol = import ./checks/ras01-clawpatrol.nix {
+            harbor01-clawpatrol = import ./checks/harbor01-clawpatrol.nix {
               inherit pkgs lib;
-              ras01 = self.nixosConfigurations.ras01.config;
-              forge = self.darwinConfigurations.forge01.config.home-manager.users.agent;
+              harbor01 = self.nixosConfigurations.harbor01.config;
+              machines = [
+                self.darwinConfigurations.remilis.config.home-manager.users.toqoz
+                self.darwinConfigurations.forge01.config.home-manager.users.agent
+              ];
             };
             ras01-git-identities = import ./checks/ras01-git-identities.nix {
               inherit pkgs lib;
