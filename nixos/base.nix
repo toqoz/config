@@ -5,9 +5,7 @@
   # modern CLI. NixOS leaves these experimental features off by default.
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  # Root's flake evaluation shells out to git. The interactive git, with the
-  # direnv wrapper, belongs to the Home Manager profile instead, so root never
-  # runs a repository's `.envrc` through `git -C`.
+  # Root's flake evaluation shells out to git.
   environment.systemPackages = [ pkgs.git ];
 
   # Shell-level direnv stays with the system because the Home Manager module

@@ -20,10 +20,11 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | Change | Edit |
 |---|---|
 | zsh init, aliases, env vars, history | `home/zsh/default.nix` |
-| git global config | `home/git.nix` (darwin profile), `home/git-shared.nix` (values and wrapper) |
+| git global config | `home/git.nix` |
 | ras01 user tooling (git, gh, ghq) | `home/linux-base.nix`, `hosts/ras01/home.nix` |
 | ras01 system settings (direnv, nix features) | `hosts/ras01/system.nix`, `nixos/base.nix` |
-| ras01 git identities (sops contexts, repo links) | `nixos/git-identities/`, enabled in `hosts/ras01/system.nix` |
+| Which GitHub account git and gh use for a repository | `home/git-identities/`; files are written by `scripts/install-git-identity.sh` |
+| ras01 git identities (sops contexts) | `nixos/git-identities/`, enabled in `hosts/ras01/system.nix` |
 | Neovim packages, LSPs, extra tools | `home/neovim/default.nix` |
 | Shared CLI tools / remilis-only CLI tools | `home/base.nix` / `home/packages.nix` |
 | Claude Code settings and permissions | `home/agents/claude-code/` |

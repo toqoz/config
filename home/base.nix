@@ -10,7 +10,7 @@
     ./fzf.nix
     ./gh.nix
     ./git.nix
-    ./git-identities.nix
+    ./git-identities
     ./java.nix
     ./pi
     ./repo.nix

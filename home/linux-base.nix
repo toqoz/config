@@ -6,7 +6,7 @@
 {
   imports = [
     ./gh.nix
-    ./git-identities.nix
+    ./git-identities
     ./git.nix
   ];
 

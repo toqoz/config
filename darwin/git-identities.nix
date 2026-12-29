@@ -45,24 +45,11 @@ in
         '';
       };
     }
-    {
-      name = "git-identity-${id}-envrc";
-      value = {
-        owner = user;
-        path = "${contextDir id}/envrc";
-        content = ''
-          export GH_CONFIG_DIR="$PWD/.gh"
-          export GIT_AUTHOR_NAME='${placeholder id "author_name"}'
-          export GIT_AUTHOR_EMAIL='${placeholder id "author_email"}'
-          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
-          export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
-        '';
-      };
-    }
   ]) ids);
   system.activationScripts.postActivation.text = lib.mkOrder 1600 (lib.concatMapStrings (id: ''
-    if ! /usr/bin/install -d -o ${lib.escapeShellArg user} -g staff -m 700 ${lib.escapeShellArg "${contextDir id}/gh"} ||
-       ! /usr/bin/sudo -u ${lib.escapeShellArg user} ${pkgs.bash}/bin/bash ${../scripts/link-git-identity.sh} \
+    if ! /usr/bin/install -d -o ${lib.escapeShellArg user} -g staff -m 700 \
+         ${lib.escapeShellArg "${contextDir id}/gh"} ${lib.escapeShellArg "${contextDir id}/git"} ||
+       ! /usr/bin/sudo -u ${lib.escapeShellArg user} ${pkgs.bash}/bin/bash ${../scripts/install-git-identity.sh} \
          ${lib.escapeShellArg (contextDir id)} ${lib.escapeShellArg "${home}/src/github.com"} \
          ${lib.escapeShellArg config.sops.templates."git-identity-${id}-hosts".path} \
          ${lib.escapeShellArg config.sops.templates."git-identity-${id}-config".path}; then

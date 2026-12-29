@@ -1,7 +1,6 @@
 # Wiring of ras01's sops-managed Git identities, checked by evaluation: the
-# secrets land in the account's context tree, the link script runs as that
-# account after the secrets are installed, and the Home Manager side keeps the
-# gh config per repository instead of a global one.
+# secrets land in the account's context tree, the install script runs as that
+# account after the secrets are installed, and git and gh read what it writes.
 { pkgs, lib, ras01 }:
 let
   config = ras01;
@@ -11,7 +10,7 @@ let
   fields = [ "org" "user" "author_name" "author_email" ];
   secret = id: field: config.sops.secrets."git-identity-${id}-${field}";
   template = id: name: config.sops.templates."git-identity-${id}-${name}";
-  linkScript = config.system.activationScripts.linkGitIdentities;
+  installScript = config.system.activationScripts.installGitIdentities;
   hm = config.home-manager.users.${user};
 in
 assert lib.assertMsg (user == "nixos" && config.my.gitIdentities.enable)
@@ -38,24 +37,26 @@ assert lib.assertMsg (
 ) "gh templates must be owned by the account";
 assert lib.assertMsg (
   lib.all (id: lib.hasPrefix "/run/secrets/rendered/git-identity-${id}-" (template id "hosts").path) ids
-) "gh templates must stay in the sops mount point until the link script copies them";
-assert lib.assertMsg (
-  lib.all
-    (id:
-      (template id "envrc").path == "${home}/.config/nix-contexts/${id}/envrc"
-      && (template id "envrc").owner == user
-      && lib.hasInfix "GIT_AUTHOR_EMAIL" (template id "envrc").content)
-    ids
-) "each identity must render the envrc that the repository symlink points at";
+) "gh templates must stay in the sops mount point until the install script copies them";
 assert lib.assertMsg (config.system.activationScripts ? setupSecrets)
-  "the link script relies on sops installing secrets during activation";
+  "the install script relies on sops installing secrets during activation";
 assert lib.assertMsg (
-  linkScript.deps == [ "users" "setupSecrets" ]
-  && lib.hasInfix "runuser -u ${user} --" linkScript.text
-  && lib.hasInfix "link-git-identity.sh" linkScript.text
-) "the link script must run as the account after the secrets are installed";
+  installScript.deps == [ "users" "setupSecrets" ]
+  && lib.hasInfix "runuser -u ${user} --" installScript.text
+  && lib.hasInfix "install-git-identity.sh" installScript.text
+) "the install script must run as the account after the secrets are installed";
 assert lib.assertMsg (hm.xdg.configFile."gh/config.yml".enable == false)
-  "the global gh config must stay disabled so GH_CONFIG_DIR selects the identity";
+  "the global gh config must stay disabled, so gh never runs as an account that nothing chose";
+assert lib.assertMsg (
+  map (include: include.path) hm.programs.git.includes
+  == lib.concatMap (file: map (id: "~/.config/nix-contexts/${id}/git/${file}") ids)
+    [ "by-directory" "by-remote" ]
+) "git must read every identity, with the remote after the directory so that it wins";
+assert lib.assertMsg (
+  hm.programs.gh.package.name != pkgs.gh.name
+  && hm.programs.git.settings.credential."https://github.com".useHttpPath
+  && lib.any (lib.hasPrefix "${hm.programs.gh.package}/bin/gh ") hm.programs.git.settings.credential."https://github.com".helper
+) "git must get its credentials from the gh wrapper and tell it the repository";
 pkgs.runCommand "ras01-git-identities-contract" { } ''
   echo ${lib.escapeShellArgs ids} > "$out"
 ''
