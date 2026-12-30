@@ -88,6 +88,8 @@ in
         # Allow T3 to fetch Claude usage. Restore "1" once T3 can disable
         # this setting only for its own Claude processes.
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "0";
+        # Runs before every Bash command, after Claude Code has restored PATH.
+        CLAUDE_ENV_FILE = "${../../zsh/agent-direnv.zsh}";
       };
 
       # Start every session in auto mode: a classifier reviews tool calls

@@ -64,7 +64,12 @@
       # and other non-interactive zsh subshells can resolve them.
       autoload -Uz op
 
-      source ${./agent-direnv.zsh}
+      # Claude Code is left out: it resets PATH after this file, so it loads
+      # direnv through CLAUDE_ENV_FILE instead. Loading it here as well would
+      # make direnv think PATH is already up to date.
+      if [[ ! -o interactive && -n ''${T3CODE_THREAD_ID:-} && -z ''${CLAUDE_ENV_FILE:-} ]]; then
+        source ${./agent-direnv.zsh}
+      fi
     '';
     # .zprofile
     profileExtra = ''
