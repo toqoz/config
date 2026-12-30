@@ -1,6 +1,6 @@
 # 009. GitHub への接続を harbor01 の Claw Patrol に通す
 
-- Status: Accepted（リポジトリ側の設定のみ。harbor01、remilis、forge01 への適用は未実施）
+- Status: Accepted（2026-12-30 に harbor01 へ適用し、forge01 と remilis が参加した）
 - Date: 2026-12-29
 - 関連: [hosts/harbor01/clawpatrol](../../hosts/harbor01/clawpatrol/README.md), [nixos/clawpatrol](../../nixos/clawpatrol/default.nix), [home/github-gateway](../../home/github-gateway/default.nix), [006](006-forge01-launchd-deploy.md), [007](007-remilis-launchd-deploy.md), [008](008-github-account-by-remote.md)
 

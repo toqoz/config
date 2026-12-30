@@ -59,11 +59,14 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 3. **新しいターミナルで確かめる。**
 
    ```sh
-   cd ~/src/github.com/ToQoz/config
-   gh auth status                                        # PH_github_N でログイン済み
-   git fetch
+   for context in ~/.config/nix-contexts/[0-9]*; do
+     echo "$(cat "$context/user") $(GITHUB_IDENTITY=${context##*/} gh api user --jq .login)"
+   done
+   git ls-remote https://github.com/OWNER/PRIVATE_REPO HEAD
    gh api -X DELETE repos/toqoz/config/git/refs/heads/no-such-branch
    ```
+
+   最初のコマンドは、各行の 2 つの名前が同じなら正しい。違うときは、別のアカウントで接続した credential を接続し直す。`git ls-remote` は非公開リポジトリで試す。公開リポジトリは認証なしでも読めてしまう。
 
    最後のコマンドは、forge01 ではダッシュボードに承認待ちが出れば正しい。拒否すると `denied by approver` で終わる。remilis では、存在しないブランチなので GitHub のエラーになれば正しい。
 
@@ -71,11 +74,14 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 
    ```sh
    for context in ~/.config/nix-contexts/[0-9]*; do
-     GH_CONFIG_DIR=$context/gh gh auth logout --hostname github.com
+     GH_CONFIG_DIR=$context/gh gh auth logout --hostname github.com ||
+       GH_CONFIG_DIR=$context/gh gh auth logout --hostname github.com --no-revoke
    done
    security delete-internet-password -s github.com       # 見つからなくなるまで繰り返す
    ssh -T git@github.com                                 # Permission denied になること
    ```
+
+   同じアカウントを使う context が複数あると、2 つ目からは `no token found` と出る。トークンは 1 つ目で失効しているので、そのままでよい。`gh auth logout` が失効させるのはこのマシンのトークンだけで、ゲートウェイのものは残る。終わったら 3 をもう一度確かめる。
 
    GitHub の設定画面で「GitHub CLI」の認可を取り消さない。ゲートウェイも同じアプリとして認可されるので、一緒に使えなくなる。
 
