@@ -9,34 +9,43 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 | アカウント | 種類 | 役割 |
 |---|---|---|
 | `admin` | 管理者 | 初回セットアップと `switch` |
-| `runner` | 標準 | 自動ログインし、ghaletとジョブを動かす |
+| `worker` | 標準 | ログインしたままにして、ghaletを動かす |
+| `runner` | 標準 | ジョブを動かす。誰もログインしない |
 | `deploy` | 標準 | remilisからのデプロイの起動だけ |
 
-`runner` という名前は変えない。`actions/setup-python` が取得するPythonは、
-`/Users/runner/hostedtoolcache` に置かないと動かない。
+FileVaultは有効にする。**再起動や停電のあとは、画面でログインするまでジョブもTailscaleも動かない。**
+FileVaultの画面で `worker` を選んでログインすれば、ディスクの解除とログインが一度で済み、ghaletも起動する。
 
 ## 守られるもの、守られないもの
 
 - **tailnetには出られない。** Tailscaleのポリシーで、`tag:runner` からの接続を1つも許可していない。
-- **rootにはなれない。** `runner` は管理者ではなく、Tailscaleの設定も変えられない。
+- **rootにはなれない。** ジョブを動かす `runner` は管理者ではなく、Tailscaleの設定も変えられない。
+- **ghaletのGitHub Appの鍵は読めない。** 鍵は `worker` が持つ。`worker` が `runner` に対してできるのは、ジョブの起動と停止、後片付けだけ。
 - **家のLANには出られる。** 止めるなら、ルーターで別のネットワークに分ける。
-- **ジョブ同士とghaletは分かれていない。** 同じ `runner` で動くので、ジョブはほかのジョブのキャッシュやghaletのGitHub Appの鍵を読める。
-  鍵があれば、偽のrunnerを登録して、許可したリポジトリのジョブを横取りできる。信頼する非公開リポジトリ以外は許可しない。
-  怪しいジョブが動いたら、GitHubでAppの鍵を失効させ、Macを初期化する。
+- **ジョブ同士は分かれていない。** どのジョブも `runner` で動くので、ほかのジョブのキャッシュを読み書きできる。
+  信頼する非公開リポジトリ以外は許可しない。怪しいジョブが動いたら、`runner` をホームごと消して作り直す。
 
 ## 1. 初回セットアップ
 
 1. **GitHub**のorganizationで Settings → Actions → Runner groups → New runner group から `runner01` を作る。
    Repository access は **Selected repositories** にして、非公開リポジトリだけを選ぶ。
-2. **runner01の画面**で、macOSの初期設定から `admin` を作る。Apple Accountにはサインインしない。FileVaultは有効にしない。
-   有効だと自動ログインが使えず、停電や再起動のたびに手でログインするまでジョブが動かない。
-3. `admin` のターミナルで残りのアカウントを作り、`runner` の自動ログインを有効にする。パスワードはどれも別のものにして1Passwordに入れる。
+2. **runner01の画面**で、macOSの初期設定から `admin` を作る。Apple Accountにはサインインしない。
+   FileVaultを有効にし、復旧キーを1Passwordに入れる。
+3. `admin` のターミナルで残りのアカウントを作る。パスワードはどれも別のものにして1Passwordに入れる。
 
    ```sh
-   sudo sysadminctl -addUser runner -fullName "GitHub Actions runner" -password -
+   sudo sysadminctl -addUser worker -fullName "ghalet" -password - -adminUser admin -adminPassword -
+   sudo sysadminctl -addUser runner -fullName "GitHub Actions jobs" -password -
    sudo sysadminctl -addUser deploy -fullName "Nix deploy" -home /var/empty -shell /bin/sh -password -
+   sudo dscl . -create /Users/runner IsHidden 1
    sudo dscl . -create /Users/deploy IsHidden 1
-   sudo sysadminctl -autologin set -userName runner -password -
+   sudo fdesetup list
+   ```
+
+   最後の一覧に `worker` がなければ、FileVaultの画面で選べない。`runner` と `deploy` は出なくてよい。`worker` を足すには次を実行する。
+
+   ```sh
+   sudo sysadminctl -secureTokenOn worker -password - -adminUser admin -adminPassword -
    ```
 
 4. 手元のMacでAppleのサイトからXcodeの `.xip` をダウンロードして送り、runner01の `admin` で入れる。
@@ -50,7 +59,7 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
    xcodebuild -downloadPlatform iOS
    ```
 
-5. 再起動し、`runner` で自動ログインされたことを確認する。**以後の `switch` とデプロイは、`runner` がログインした状態で行う。**
+5. 再起動し、FileVaultの画面で `worker` を選んでログインする。**以後の `switch` とデプロイは、`worker` がログインした状態で行う。**
    ログインしていないと、ghaletを起動できず途中で失敗する。
 6. ファストユーザスイッチで `admin` に入り、[リポジトリのREADME](../../README.md#set-up)に従ってNixとcheckoutを用意し、適用する。Homebrewは要らない。
 
@@ -69,18 +78,20 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 9. **remilis**から、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
 
    ```sh
-   ssh -t -L 8765:127.0.0.1:8765 runner@runner01 ghalet app setup --scope ORG --scale-set runner01-macos --runner-group runner01 --listen 127.0.0.1:8765 --no-browser
-   ssh runner@runner01 ghalet apply
-   ssh runner@runner01 ghalet status --fail-on-error
+   ssh -t -L 8765:127.0.0.1:8765 worker@runner01 ghalet app setup --scope ORG --scale-set runner01-macos --runner-group runner01 --listen 127.0.0.1:8765 --no-browser
+   ssh worker@runner01 ghalet apply
+   ssh worker@runner01 ghalet status --fail-on-error
    ```
 
-10. `runs-on: runner01-macos` のworkflowを1件動かし、完了することを確認する。
-11. runner01の `runner` で、次がどれも失敗することを確認する。1つでも通ったら、ジョブからも同じことができる。
+10. `runs-on: runner01-macos` のworkflowを1件動かし、完了することを確認する。**iOSシミュレータを使うジョブがあれば、それも試す。**
+    `runner` は画面にログインしていないので、動かない可能性がある（[動かなかったとき](#シミュレータが動かないとき)）。
+11. runner01の `admin` で `sudo -iu runner` を実行し、次がどれも失敗することを確認する。1つでも通ったら、ジョブからも同じことができる。
 
     ```sh
     ssh -o ConnectTimeout=5 deploy@runner01 true
     curl -m 5 http://ras01:7070/health
     sudo -n true
+    ls /Users/worker/.local/state/ghalet/credentials
     ```
 
 ## 2. 更新
@@ -88,7 +99,7 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 - **設定とghalet**: ghaletの版は[packages/ghalet.nix](../../packages/ghalet.nix)で固定している。マージしたら、remilisで `nix run .#deploy-runner01` を実行する。
   ghaletの版か起動設定が変わるときは、実行中のジョブを最長10分待ってから切り替わる。それより長いジョブは打ち切られる。
 - **Xcode**: 手順4をやり直す。
-- **macOS**: 自動では入らない。ジョブがないときに手で入れる。
+- **macOS**: 自動では入らない。ジョブがないときに画面の前で入れ、再起動後に `worker` でログインする。
 
 ## 3. 設定を変える
 
@@ -97,6 +108,23 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 
 - **並列数**: 既定は2。`capacity.maxRunners` と、targetの `scaling.maxRunners` を両方変える。
 - **ジョブで使うコマンド**: [default.nix](default.nix)の `environment.systemPackages` に足すと、ジョブのPATHに入る。
-- **キャッシュ**: `/Users/runner/hostedtoolcache` と `/Users/runner` の下は自動では消えない。容量が増えたら手で消す。
+- **キャッシュ**: `/Users/runner` の下は自動では消えない。容量が増えたら手で消す。
+- **Python**: `actions/setup-python` は使えない。Apple Silicon用のPythonをsudoで入れるため。`astral-sh/setup-uv` などを使う。
 
-ログは `/Users/runner/Library/Logs/ghalet.jsonl` にある。
+ログは `/Users/worker/Library/Logs/ghalet.jsonl` にある。
+
+### シミュレータが動かないとき
+
+`worker` で `~/.config/ghalet/config.yaml` を次のように変えると、ジョブがログイン中の `worker` で動くようになる。
+
+- `runner.user` の行を消す。
+- `RUNNER_TOOL_CACHE` と `AGENT_TOOLSDIRECTORY` を `/Users/worker/hostedtoolcache` にする。`ruby/setup-ruby` は使えなくなる。
+
+ユーザーの変更は `ghalet apply` では反映できないので、ghaletを起動し直す。実行中のジョブは終わるまで待つ。
+
+```sh
+launchctl bootout --wait gui/$(id -u)/org.nix-community.home.ghalet
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.nix-community.home.ghalet.plist
+```
+
+代わりに、**ジョブがghaletのGitHub Appの鍵を読めるようになる。** 鍵があれば、偽のrunnerを登録して、許可したリポジトリのジョブを横取りできる。

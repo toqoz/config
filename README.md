@@ -108,7 +108,7 @@ available on `aarch64-linux`.
 | `switch-<host>` | The target Mac | This checkout, with sudo | First activations and the changes listed below |
 | `deploy-remilis` | remilis | GitHub's `main`, as root under launchd, started with sudo | Routine remilis updates |
 | `deploy-forge01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine forge01 updates |
-| `deploy-runner01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine runner01 updates, while `runner` is logged in |
+| `deploy-runner01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine runner01 updates, while `worker` is logged in |
 
 For a routine update, push integrated changes, then run the host's deploy app from that host:
 

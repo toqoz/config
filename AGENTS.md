@@ -38,7 +38,7 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | gh and git wrappers that use the gateway (remilis, forge01) | `home/github-gateway/` |
 | forge01 on-demand deploy job (launchd, `deploy` account, Full Disk Access launcher) | `darwin/deploy/` (scripts: `scripts/nix-deploy-run.sh`, `scripts/deploy-darwin.sh`) |
 | forge01 GitHub Actions runner VM (Lima template, ghalet version) | `darwin/ghalet/` (operations: `darwin/ghalet/README.md`) |
-| runner01 GitHub Actions runner (ghalet without a VM, job account) | `darwin/ghalet-macos/` (operations: `darwin/ghalet-macos/README.md`), ghalet version in `packages/ghalet.nix` |
+| runner01 GitHub Actions runner (ghalet without a VM, controller and job accounts) | `darwin/ghalet-macos/` (operations: `darwin/ghalet-macos/README.md`), ghalet version in `packages/ghalet.nix` |
 
 ## Workspace Context
 

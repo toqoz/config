@@ -1,45 +1,54 @@
 # GitHub Actions runners directly on this Mac, for jobs that need Xcode. The
 # Linux runner on forge01 is a VM and lives in darwin/ghalet.
 #
-# Jobs run as `runner`, a standard account that is not the primary user, so they
-# have no sudo and do not control tailscaled. They do share that account with
-# ghalet, its GitHub App key, and each other: allow only trusted private
-# repositories. Setup and operations: ./README.md
+# ghalet runs as `worker` and starts each job as `runner`. Both are standard
+# accounts, so jobs have no sudo, do not control tailscaled, and cannot read
+# ghalet's GitHub App key. Jobs do share `runner` with each other: allow only
+# trusted private repositories. Setup and operations: ./README.md
 { config, lib, pkgs, ... }:
 let
-  # actions/setup-python needs /Users/runner; see config.yaml.
-  user = "runner";
-  home = "/Users/${user}";
+  controller = "worker";
+  jobs = "runner"; # Also in config.yaml.
+  home = "/Users/${controller}";
   ghalet = pkgs.callPackage ../../packages/ghalet.nix { };
+  helper = "${lib.getExe ghalet} __ghalet_runner_user";
 in
 {
   assertions = [
     {
-      assertion = config.system.primaryUser != user;
-      message = "darwin/ghalet-macos: jobs run as ${user}, so it must not be system.primaryUser.";
+      assertion = !(lib.elem config.system.primaryUser [ controller jobs ]);
+      message = "darwin/ghalet-macos: ${controller} and ${jobs} must be standard accounts, not system.primaryUser.";
     }
   ];
 
   environment.systemPackages = [ ghalet ];
 
-  # The account is created by hand, because nix-darwin would create it without
-  # a password and automatic login needs one.
-  users.users.${user}.home = home;
+  # Upstream's packaging/sudoers with the names used here. ghalet also needs to
+  # be in the primary group of the job account; both have macOS's default, staff.
+  security.sudo.extraConfig = ''
+    Defaults:${controller} !use_pty
+    ${controller} ALL=(${jobs}:staff) NOPASSWD: ${helper}, ${helper} *
+  '';
 
-  home-manager.users.${user} = { lib, ... }: {
-    home.username = user;
+  # Both accounts are created by hand, because nix-darwin would create them
+  # without a password. This one also has to unlock FileVault.
+  users.users.${controller}.home = home;
+
+  home-manager.users.${controller} = { lib, ... }: {
+    home.username = controller;
     home.homeDirectory = home;
     home.stateVersion = "26.05";
 
     home.activation.prepareGhalet = lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
-      run mkdir -p ${home}/hostedtoolcache ${home}/Library/Logs
+      run mkdir -p ${home}/Library/Logs
       if [ ! -e ${home}/.config/ghalet/config.yaml ]; then
         run install -d -m 0700 ${home}/.config/ghalet
         run install -m 0600 ${./config.yaml} ${home}/.config/ghalet/config.yaml
       fi
     '';
 
-    # In the login session, because the iOS Simulator and code signing need one.
+    # In the login session: programs that need the window server fail in jobs
+    # started from a LaunchDaemon.
     launchd.agents.ghalet = {
       enable = true;
       domain = "gui";
@@ -66,6 +75,7 @@ in
     restartAfterFreeze = true;
   };
 
-  # An update restarts the Mac in the middle of a job.
+  # An update restarts the Mac, and FileVault then keeps it at the unlock screen
+  # until someone logs in.
   system.defaults.SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false;
 }

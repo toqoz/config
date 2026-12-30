@@ -21,7 +21,7 @@
       computerName = "runner01";
     };
 
-    # Jobs run as `runner`, which cannot log in as `deploy`.
+    # Neither jobs nor ghalet can log in as `deploy`.
     my.nixDeploy = {
       host = "runner01";
       user = "deploy";
