@@ -77,7 +77,11 @@ test('TMPDIR under a long ghalet RUNNER_TEMP accepts a UNIX domain socket and is
   const dir = mkdtempSync(join(tmpdir(), 'ghalet-hook-'));
   const base = mkdtempSync('/tmp/gh-');
   try {
-    const temp = join(dir, 'runs', '12345678-1234-1234-1234-123456789abc', 'work', '_temp');
+    // The raw RUNNER_TEMP path must exceed the 108-byte sun_path limit to prove
+    // that the hook's short TMPDIR link is what makes the socket work.
+    // os.tmpdir() varies in length (/tmp when TMPDIR is unset, /var/folders/...
+    // in macOS GUI sessions), so pad the path to avoid depending on it.
+    const temp = join(dir, 'x'.repeat(108), 'runs', '12345678-1234-1234-1234-123456789abc', 'work', '_temp');
     mkdirSync(temp, { recursive: true });
     const longSocketPath = join(temp, 'tmp', 'tsx-999', '1234567.pipe');
     assert.ok(Buffer.byteLength(longSocketPath) > 108, 'the raw runner path must exceed the Linux socket limit');
