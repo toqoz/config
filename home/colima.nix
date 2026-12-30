@@ -8,16 +8,6 @@ in
 {
   services.colima = {
     enable = true;
-    # Colima 0.10.3 leaves the VM without DNS when its dnsmasq package has an
-    # update pending, because `apt list` then no longer says "installed". Fixed
-    # upstream after that release; the build fails here once it is included.
-    package = pkgs.colima.overrideAttrs (old: {
-      postPatch = (old.postPatch or "") + ''
-        substituteInPlace environment/vm/lima/dns.go --replace-fail \
-          "apt list | grep 'dnsmasq\/' | grep '\[installed'" \
-          "dpkg -s dnsmasq"
-      '';
-    });
     profiles.default = {
       isActive = true;
       isService = true;
