@@ -7,37 +7,38 @@
 { config, lib, pkgs, ... }:
 let
   ids = [ "0" "1" "2" "3" ];
-  gh = pkgs.writeShellApplication {
-    name = "gh";
-    text = lib.replaceStrings [ "@gh@" "@git@" ] [ (lib.getExe pkgs.gh) (lib.getExe pkgs.git) ]
-      (builtins.readFile ./gh.sh);
-  };
+  inherit (import ../lib/scripts.nix { inherit lib pkgs; }) replaceCommand;
 in
 {
-  # Keeps gh's completions and manual pages next to the wrapper.
-  programs.gh.package = pkgs.symlinkJoin {
-    name = "gh-by-remote-${pkgs.gh.version}";
-    paths = [ pkgs.gh ];
-    postBuild = ''
-      rm "$out/bin/gh"
-      ln -s ${lib.getExe gh} "$out/bin/gh"
+  options.my.gitIdentities.gh = lib.mkOption {
+    type = lib.types.str;
+    default = lib.getExe pkgs.gh;
+    defaultText = lib.literalExpression "lib.getExe pkgs.gh";
+    description = ''
+      The gh that runs once the account is chosen, with GH_CONFIG_DIR set to that
+      account's configuration.
     '';
-    inherit (pkgs.gh) version;
-    meta.mainProgram = "gh";
   };
 
-  programs.git = {
-    # The last match wins: a remote decides before the directory does. Git skips
-    # files that do not exist, so a host without identities needs no exception.
-    includes = lib.concatMap
-      (file: map (id: { path = "~/.config/nix-contexts/${id}/git/${file}"; }) ids)
-      [ "by-directory" "by-remote" ];
-    # Tells the credential helper which repository git is asking about.
-    settings.credential."https://github.com".useHttpPath = true;
-  };
+  config = {
+    programs.gh.package = replaceCommand pkgs.gh ./gh.sh {
+      gh = config.my.gitIdentities.gh;
+      git = lib.getExe pkgs.git;
+    };
 
-  xdg.configFile."gh/config.yml".enable = lib.mkForce false;
-  home.activation.removeOldGhHosts = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    run rm -f ${lib.escapeShellArg "${config.xdg.configHome}/gh/hosts.yml"}
-  '';
+    programs.git = {
+      # The last match wins: a remote decides before the directory does. Git skips
+      # files that do not exist, so a host without identities needs no exception.
+      includes = lib.concatMap
+        (file: map (id: { path = "~/.config/nix-contexts/${id}/git/${file}"; }) ids)
+        [ "by-directory" "by-remote" ];
+      # Tells the credential helper which repository git is asking about.
+      settings.credential."https://github.com".useHttpPath = true;
+    };
+
+    xdg.configFile."gh/config.yml".enable = lib.mkForce false;
+    home.activation.removeOldGhHosts = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      run rm -f ${lib.escapeShellArg "${config.xdg.configHome}/gh/hosts.yml"}
+    '';
+  };
 }
