@@ -7,31 +7,23 @@
 { config, lib, pkgs, ... }:
 let
   ids = [ "0" "1" "2" "3" ];
-  gh = pkgs.writeShellApplication {
-    name = "gh";
-    text = lib.replaceStrings [ "@gh@" "@git@" ] [ config.my.gitIdentities.gh (lib.getExe pkgs.git) ]
-      (builtins.readFile ./gh.sh);
-  };
+  inherit (import ../lib/scripts.nix { inherit lib pkgs; }) replaceCommand;
 in
 {
   options.my.gitIdentities.gh = lib.mkOption {
     type = lib.types.str;
     default = lib.getExe pkgs.gh;
     defaultText = lib.literalExpression "lib.getExe pkgs.gh";
-    description = "The gh that runs once the account is chosen.";
+    description = ''
+      The gh that runs once the account is chosen, with GH_CONFIG_DIR set to that
+      account's configuration.
+    '';
   };
 
   config = {
-    # Keeps gh's completions and manual pages next to the wrapper.
-    programs.gh.package = pkgs.symlinkJoin {
-      name = "gh-by-remote-${pkgs.gh.version}";
-      paths = [ pkgs.gh ];
-      postBuild = ''
-        rm "$out/bin/gh"
-        ln -s ${lib.getExe gh} "$out/bin/gh"
-      '';
-      inherit (pkgs.gh) version;
-      meta.mainProgram = "gh";
+    programs.gh.package = replaceCommand pkgs.gh ./gh.sh {
+      gh = config.my.gitIdentities.gh;
+      git = lib.getExe pkgs.git;
     };
 
     programs.git = {

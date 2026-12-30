@@ -7,20 +7,12 @@
 { config, lib, pkgs, ... }:
 let
   port = "3781";
-
-  script = name: file: values: pkgs.writeShellApplication {
-    inherit name;
-    text = lib.replaceStrings
-      (map (key: "@${key}@") (lib.attrNames values))
-      (lib.attrValues values)
-      (builtins.readFile file);
-  };
+  inherit (import ../lib/scripts.nix { inherit lib pkgs; }) script replaceCommand;
 
   gh = script "github-gateway-gh" ./gh.sh {
     inherit port;
     gh = lib.getExe pkgs.gh;
   };
-  git = script "git" ./git.sh { git = lib.getExe pkgs.git; };
   tunnel = script "github-gateway-tunnel" ./tunnel.sh {
     inherit port;
     cacert = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
@@ -36,16 +28,7 @@ in
   my.gitIdentities.gh = lib.getExe gh;
 
   programs.git = {
-    package = pkgs.symlinkJoin {
-      name = "git-github-gateway-${pkgs.git.version}";
-      paths = [ pkgs.git ];
-      postBuild = ''
-        rm "$out/bin/git"
-        ln -s ${lib.getExe git} "$out/bin/git"
-      '';
-      inherit (pkgs.git) version;
-      meta.mainProgram = "git";
-    };
+    package = replaceCommand pkgs.git ./git.sh { git = lib.getExe pkgs.git; };
     # Git skips a missing include, so this waits for the join as well. The path
     # names no home directory, which keeps the file the same on every host.
     includes = [{ path = "~/.local/state/github-gateway/gitconfig"; }];
