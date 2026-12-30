@@ -1,0 +1,12 @@
+# First version of ~/.config/ghalet/config.yaml. Activation copies it only when
+# that file does not exist, because `ghalet app setup` adds the target there.
+runner:
+  # Jobs do not inherit the service's environment.
+  env:
+    PATH: /run/current-system/sw/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+    LANG: en_US.UTF-8
+    # The Python builds that actions/setup-python downloads work only at this
+    # path. Elsewhere, ghalet would delete the cache after each job.
+    RUNNER_TOOL_CACHE: /Users/runner/hostedtoolcache
+    AGENT_TOOLSDIRECTORY: /Users/runner/hostedtoolcache
+targets: []

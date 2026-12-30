@@ -6,10 +6,10 @@ This repo manages the machine environment with Nix, nix-darwin, and Home Manager
 
 Each tool's module owns its packages and settings. Host entry points select modules:
 
-- `home/base.nix` — shared development profile for both darwin hosts
+- `home/base.nix` — shared development profile for remilis and forge01
 - `home/linux-base.nix` — shared Home Manager profile for Linux hosts
 - `hosts/<host>/default.nix` — host username plus its system and Home Manager modules
-- `darwin/base.nix` — shared Darwin module list for both hosts
+- `darwin/base.nix` — shared Darwin module list for remilis and forge01; runner01 leaves it out, so that no apps or secrets reach it
 - `darwin/apps/<app>.nix` — GUI app installation, settings, and app registration
 - `nixos/base.nix` — shared NixOS system settings for Linux hosts
 - `nixos/<module>/` — NixOS service modules, imported by Linux hosts such as ras01
@@ -27,7 +27,7 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | ras01 git identities (sops contexts) | `nixos/git-identities/`, enabled in `hosts/ras01/system.nix` |
 | Neovim packages, LSPs, extra tools | `home/neovim/default.nix` |
 | Shared CLI tools / remilis-only CLI tools | `home/base.nix` / `home/packages.nix` |
-| Docker on both Macs (Colima VM, docker CLI) | `home/colima.nix`, sizes in `hosts/remilis/default.nix` |
+| Docker on remilis and forge01 (Colima VM, docker CLI) | `home/colima.nix`, sizes in `hosts/remilis/default.nix` |
 | Claude Code settings and permissions | `home/agents/claude-code/` |
 | Shared MCP server definitions | `home/agents/mcp.nix`, imported only by remilis |
 | Codex settings, instructions, rules | `home/agents/codex/` |
@@ -38,6 +38,7 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | gh and git wrappers that use the gateway (remilis, forge01) | `home/github-gateway/` |
 | forge01 on-demand deploy job (launchd, `deploy` account, Full Disk Access launcher) | `darwin/deploy/` (scripts: `scripts/nix-deploy-run.sh`, `scripts/deploy-darwin.sh`) |
 | forge01 GitHub Actions runner VM (Lima template, ghalet version) | `darwin/ghalet/` (operations: `darwin/ghalet/README.md`) |
+| runner01 GitHub Actions runner (ghalet without a VM, job account) | `darwin/ghalet-macos/` (operations: `darwin/ghalet-macos/README.md`), ghalet version in `packages/ghalet.nix` |
 
 ## Workspace Context
 
@@ -56,7 +57,7 @@ goes for starting the `net.toqoz.nix-deploy` launchd job on forge01.
 
 Before committing from this workspace, verify the change:
 
-- `nix run .#build-<host>` — builds the target nix-darwin configuration without activating (`remilis` or `forge01`).
+- `nix run .#build-<host>` — builds the target nix-darwin configuration without activating (`remilis`, `forge01`, or `runner01`).
 - `nix flake check` — evaluates the flake.
 - `node --test t/*.test.mts` — runs repo-level tests (plus any skill-local
   `*.test.ts` relevant to the change).

@@ -5,9 +5,11 @@
   ./apps/ollama.nix
   ./apps/rex.nix
   ./apps/xcode.nix
+  ./git-identities.nix
   ./homebrew.nix
   ./nix.nix
   ./softnet.nix
+  ./ssh-secrets.nix
   ./tailscaled.nix
   ./unfree.nix
 ]
