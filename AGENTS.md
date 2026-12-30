@@ -36,6 +36,7 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | ras01 object storage buckets, IAM users, policies | `hosts/ras01/object-storage.nix` (module: `nixos/object-storage/`) |
 | harbor01 GitHub gateway policy (accounts, rules) | `hosts/harbor01/clawpatrol/gateway.hcl`, with a case in `checks/harbor01-clawpatrol.nix` (module: `nixos/clawpatrol/`) |
 | gh and git wrappers that use the gateway (remilis, forge01) | `home/github-gateway/` |
+| `dsh-token` on remilis: DSH sign-in token from forge01's log to 1Password | `home/deepseek-harness/token.nix`, `home/deepseek-harness/token.sh` |
 | forge01 on-demand deploy job (launchd, `deploy` account, Full Disk Access launcher) | `darwin/deploy/` (scripts: `scripts/nix-deploy-run.sh`, `scripts/deploy-darwin.sh`) |
 | forge01 GitHub Actions runner VM (Lima template, ghalet version) | `darwin/ghalet/` (operations: `darwin/ghalet/README.md`) |
 

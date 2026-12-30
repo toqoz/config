@@ -134,6 +134,10 @@ assert lib.assertMsg (
   && deepseekAgent.config.StandardErrorPath == "${deepseekData}/log/stderr.log"
 ) "forge01 must automatically start and restart the pinned service in HOME with private logs, from the gui domain so the login keychain is available";
 assert lib.assertMsg (
+  lib.hasInfix "\nlog=${deepseekAgent.config.StandardOutPath}\n"
+    (builtins.head (byName "dsh-token" remilisHome.home.packages)).text
+) "dsh-token on remilis must read the log that the deepseek-harness service writes on forge01";
+assert lib.assertMsg (
   !(remilisHome.home.activation ? prepareCodexAppServer)
   && !(remilisHome.launchd.agents ? codex-app-server)
   && lib.elem "linkGeneration" codexPrepare.after

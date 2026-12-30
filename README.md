@@ -233,6 +233,17 @@ ssh -t agent@forge01 codex mcp login Figma_1 --no-browser
 After signing in, the browser fails to load a `localhost` redirect.
 Copy the full URL from the address bar and paste it at the prompt.
 
+### DSH
+
+DSH prints a new sign-in token to its log each time it starts. A browser needs it once and then stays signed in for 30 days, across restarts too.
+On remilis, move the token from the log into the 1Password item `DSH forge01`:
+
+```sh
+dsh-token
+```
+
+To sign in a browser, open the item's `sign-in URL`. After a restart, run `dsh-token` again first.
+
 ### Where credentials go
 
 | Credentials | Storage over SSH |
