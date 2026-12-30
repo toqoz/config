@@ -91,7 +91,7 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
    launchctl kickstart -k gui/$(id -u)/org.nix-community.home.t3code
    ```
 
-   Settings → Source control & issues の GitHub に、すべてのアカウントが並べば正しい。
+   Settings → Source control & issues の GitHub に、すべてのアカウントが並べば正しい。同じ画面の「Sign in with GitHub」は使わない。本物のトークンが T3 Code に保存される。
 
 最後に、**`toqoz/config` の GitHub Actions を無効にする**（Settings → Actions → General）。ブランチのワークフローは、ゲートウェイを通らずに `main` を変えられる。
 
@@ -99,6 +99,7 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 
 - **承認する前に、自分が始めた操作かを見る。** push ならブランチ名とコミットのハッシュが表示される。マージは PR の番号ではなく内部の ID しか出ない。コマンドを途中でやめても承認待ちは残り、承認すると実行される。
 - 通信の記録と拒否の理由は、ダッシュボードで見る。72 時間で消える。
+- T3 Code の画面から始めた操作は、30 秒待つと T3 Code の側だけが時間切れになる。承認待ちは残るので、表示がエラーでも承認すれば実行される。
 - Service が使えないときは、remilis で `ssh -L 8080:127.0.0.1:8080 nixos@harbor01` を実行したまま、<http://127.0.0.1:8080> でダッシュボードを開く。
 - ルールを変えたら `checks/harbor01-clawpatrol.nix` に例を足し、`nix flake check` で確かめてから harbor01 に適用する。
 - マシンを増やすときは、`gateway.hcl` に endpoint、credential、profile を 1 組足し、使うルールの `endpoints` に加える。ダッシュボードで credential を接続する。
