@@ -155,9 +155,9 @@ hour is sparse.
 
 - The collector runs from launchd (`quota-collector`) in the `gui` domain so it
   can read the login Keychain, and loops every 60 s.
-- The stack agent (`quota-otel-lgtm`, forge01 only) waits for OrbStack's Docker
+- The stack agent (`quota-otel-lgtm`, forge01 only) waits for Colima's Docker
   socket, then runs `docker compose up -d`. `restart: unless-stopped` brings the
-  container back after an OrbStack restart.
+  container back after a Colima restart.
 - Data lives in `~/.local/share/quota-dashboard/data` (mounted at `/data`) with
   90-day Prometheus retention. Removing that directory deletes history.
 - The image tag is pinned in `my.quotaDashboard.stack.image`; bump it

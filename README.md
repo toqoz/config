@@ -176,6 +176,21 @@ On remilis, `switch-remilis` needs the terminal app to have Full Disk Access, be
 Background: [docs/decisions/006-forge01-launchd-deploy.md](docs/decisions/006-forge01-launchd-deploy.md) and
 [docs/decisions/007-remilis-launchd-deploy.md](docs/decisions/007-remilis-launchd-deploy.md).
 
+## Run containers
+
+`docker`, `docker compose`, and `docker buildx` work on both Macs. [Colima](home/colima.nix) runs Docker Engine in a VM that starts at login.
+
+- Containers can bind-mount only the home directory and `/nix/store`. Any other host path appears empty.
+- A VM keeps the size it started with. After changing its CPUs or memory, or if it hangs, restart it. This stops the containers; those with a restart policy come back.
+
+  ```sh
+  colima stop
+  launchctl kickstart -k gui/$(id -u)/org.nix-community.home.colima-default
+  ```
+
+- The log is `~/.local/state/colima/default.log`.
+- `colima delete` removes the VM together with its settings file, so switch again before restarting it. Images and volumes stay unless you add `--data`.
+
 ## Clean up
 
 On a Mac, free disk space in the Nix store:
@@ -318,7 +333,7 @@ Casks with `auto_updates true` use their app updater and are skipped by Brew.
 | Update path | Packages |
 | ----------- | -------- |
 | Brew on switch | Formulas `lima` (forge01 only), `mas`, `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
-| App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `lark`, `linear`, `notion-calendar`, `orbstack`, `paper-design`, `rex-app`, `zed` |
+| App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `lark`, `linear`, `notion-calendar`, `paper-design`, `rex-app`, `zed` |
 | App Store | `Xcode` (`masApps`) |
 
 Cask policies checked on 2026-12-24. Definitions live in `darwin/apps/` and

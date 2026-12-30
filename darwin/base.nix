@@ -3,7 +3,6 @@
   ./apps/chatgpt.nix
   ./apps/chrome.nix
   ./apps/ollama.nix
-  ./apps/orbstack.nix
   ./apps/rex.nix
   ./apps/xcode.nix
   ./homebrew.nix

@@ -37,22 +37,16 @@ ${lib.optionalString (cfg.stack.rootUrl != "") "          - GF_SERVER_ROOT_URL=$
 
   compose = pkgs.writeText "quota-dashboard-compose.yaml" composeText;
 
-  # OrbStack starts at login, but the Docker socket may not be ready yet when
-  # this agent runs, so wait for it before asking compose to converge.
+  # Colima starts at login too, and its Docker socket takes a while to appear, so
+  # wait for it before asking compose to converge.
   stackUp = pkgs.writeShellScript "quota-dashboard-stack-up" ''
     set -euo pipefail
-    export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
-
-    # OrbStack only creates the /usr/local/bin symlinks after its first-run
-    # setup, so fall back to the bundle while that has not happened yet.
-    docker_bin=/usr/local/bin/docker
-    if [ ! -x "$docker_bin" ]; then
-      docker_bin=/Applications/OrbStack.app/Contents/MacOS/xbin/docker
-    fi
-    if [ ! -x "$docker_bin" ]; then
-      echo "quota-dashboard: OrbStack is not installed; run 'nix run .#switch-<host>'" >&2
-      exit 1
-    fi
+    docker_bin=${lib.getExe config.services.colima.dockerPackage}
+    export DOCKER_HOST=${lib.escapeShellArg config.home.sessionVariables.DOCKER_HOST}
+    # The image is public. An empty configuration keeps the pull away from the
+    # login Keychain, which ~/.docker/config.json may point to.
+    export DOCKER_CONFIG=${lib.escapeShellArg "${stateDir}/docker"}
+    mkdir -p "$DOCKER_CONFIG"
 
     for _ in $(seq 1 150); do
       if "$docker_bin" info >/dev/null 2>&1; then
@@ -262,7 +256,7 @@ in
         ProgramArguments = [ "${stackUp}" ];
         RunAtLoad = true;
         KeepAlive = false;
-        # Re-converge periodically so a failed start (OrbStack still booting)
+        # Re-converge periodically so a failed start (Colima still booting)
         # recovers without a login, and a removed container comes back.
         StartInterval = 600;
         ThrottleInterval = 60;
