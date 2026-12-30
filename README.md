@@ -313,7 +313,7 @@ Unless noted below, these packages have no configured app self-update path.
 ### Homebrew
 
 [Switch](darwin/homebrew.nix) refreshes Brew metadata and upgrades packages.
-Casks with `auto_updates true` use their app updater and are skipped by Brew.
+Casks with `auto_updates true` use their app updater. Brew skips them on switch because `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` is set.
 
 | Update path | Packages |
 | ----------- | -------- |
