@@ -169,6 +169,7 @@ Use `switch-<host>` for:
 
 - a change to the job's launchd settings or launcher in [darwin/deploy](darwin/deploy/default.nix)
 - an activation that needs a password, such as when an Xcode update is pending in the App Store
+- on remilis, a Karabiner-Elements or macSKK update. Their installers ask for a password, and a deploy has no terminal to ask in
 - on remilis, trying uncommitted changes before pushing. A deploy applies GitHub's `main` and leaves the checkout's uncommitted changes alone
 
 On remilis, `switch-remilis` needs the terminal app to have Full Disk Access, because activation runs inside that terminal.
@@ -330,7 +331,7 @@ Unless noted below, these packages have no configured app self-update path.
 ### Homebrew
 
 [Switch](darwin/homebrew.nix) refreshes Brew metadata and upgrades packages.
-Casks with `auto_updates true` use their app updater and are skipped by Brew.
+Casks with `auto_updates true` use their app updater. Brew also upgrades them when the installed app is older than the cask, and quits a running app to do so.
 
 | Update path | Packages |
 | ----------- | -------- |
