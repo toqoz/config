@@ -82,7 +82,21 @@ in
             ];
           })
         ]
-      );
+      ) // {
+        # Rex terminal context, matching the command `rex skill setup` writes
+        # so `rex skill status` reports the hook as current.
+        SessionStart = [
+          {
+            hooks = [
+              {
+                type = "command";
+                command = "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'";
+                timeout = 5;
+              }
+            ];
+          }
+        ];
+      };
 
       env = {
         # Allow T3 to fetch Claude usage. Restore "1" once T3 can disable
