@@ -6,6 +6,7 @@
     ./agents/grokbot-notify
     ./android.nix
     ./asdf
+    ./colima.nix
     ./direnv.nix
     ./fzf.nix
     ./gh.nix
