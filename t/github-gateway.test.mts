@@ -2,7 +2,8 @@
 // selection of home/git-identities:
 // - nothing changes until the machine has joined the gateway;
 // - gh and git then send the placeholder of the chosen account;
-// - git asks for URLs that end in .git.
+// - git asks for URLs that end in .git;
+// - T3 Code gets every account's placeholder and a socket that leads to the gateway.
 //
 // The real gh and wireproxy are replaced by stubs that print what they receive.
 
@@ -11,7 +12,11 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import http from 'node:http';
+import { TLSSocket } from 'node:tls';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const GIT: string = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 
@@ -119,6 +124,114 @@ test('swaps the chosen account for its placeholder', () => {
   } finally {
     box[Symbol.dispose]();
   }
+});
+
+test('gives T3 Code every login and the socket, and its agents the usual choice', () => {
+  const box = sandbox();
+  try {
+    const config = join(box.state, 'gh');
+    for (const args of [['config', 'get', 'http_unix_socket'], ['auth', 'token', '--user', 'octo'], ['auth', 'status', '--json', 'hosts']]) {
+      const result = box.run('gh', args);
+      assert.equal(result.stdout, ['token= proxy=', ...args.map((arg) => `arg=${arg}`), ''].join('\n'));
+      assert.equal(result.stderr, '');
+    }
+    assert.equal(readFileSync(join(config, 'hosts.yml'), 'utf8'), `github.com:
+    users:
+        acme-user:
+            oauth_token: PH_github_0
+        octo:
+            oauth_token: PH_github_1
+    user: acme-user
+    oauth_token: PH_github_0
+`);
+    assert.equal(readFileSync(join(config, 'config.yml'), 'utf8'), `version: "1"\nhttp_unix_socket: ${join(box.state, 'api.sock')}\n`);
+
+    // T3 Code sets GH_TOKEN for an agent; the repository of the command still decides.
+    const acme = box.repo('acme', { origin: 'https://github.com/acme/app.git' });
+    const agent = box.run('gh', ['pr', 'list', '-R', 'octo/x'], { cwd: acme, env: { GH_TOKEN: 'PH_github_0' } });
+    assert.match(agent.stdout, /^token=PH_github_1 proxy=http/);
+
+    const alone = sandbox(false);
+    alone.run('gh', ['auth', 'token']);
+    assert.equal(existsSync(join(alone.state, 'gh')), false);
+    alone[Symbol.dispose]();
+  } finally {
+    box[Symbol.dispose]();
+  }
+});
+
+test('the socket passes GitHub requests on through the proxy', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'github-socket-'));
+  const file = (name: string) => join(dir, name);
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=api.github.com',
+    '-addext', 'subjectAltName=DNS:api.github.com', '-keyout', file('key.pem'), '-out', file('cert.pem')], { stdio: 'ignore' });
+
+  // Stands in for the gateway: a proxy that answers for api.github.com itself.
+  const github = http.createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const { method, url, headers } = request;
+    response.setHeader('x-from', 'github').writeHead(201);
+    response.write(JSON.stringify({ method, url, host: headers.host, authorization: headers.authorization, body }));
+    if (url !== '/events') response.end();
+  });
+  const connects: string[] = [];
+  const proxy = http.createServer().on('connect', (request, socket) => {
+    connects.push(request.url!);
+    socket.write('HTTP/1.1 200 OK\r\n\r\n');
+    const tls = new TLSSocket(socket, { isServer: true, key: readFileSync(file('key.pem')), cert: readFileSync(file('cert.pem')) });
+    tls.on('error', () => {});
+    github.emit('connection', tls);
+  });
+  await once(proxy.listen(0, '127.0.0.1'), 'listening');
+  const { port } = proxy.address() as { port: number };
+
+  writeFileSync(file('api.sock'), 'left over from an earlier run');
+  const bridge = spawn(process.execPath, ['home/github-gateway/socket.mjs', file('api.sock')], {
+    env: { NODE_USE_ENV_PROXY: '1', HTTPS_PROXY: `http://127.0.0.1:${port}`, NODE_EXTRA_CA_CERTS: file('cert.pem') },
+    stdio: 'ignore',
+  });
+  t.after(() => {
+    bridge.kill();
+    proxy.close();
+    proxy.closeAllConnections();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const ask = async (path: string, headers: Record<string, string>, body = '') => {
+    const request = http.request({ socketPath: file('api.sock'), method: 'POST', path, headers }).end(body);
+    const [response] = (await once(request, 'response')) as [http.IncomingMessage];
+    return response;
+  };
+  for (let tries = 0; ; tries++) {
+    try {
+      await ask('/', { host: 'not a host' });
+      break;
+    } catch (error) {
+      if (tries > 100) throw error;
+      await sleep(50);
+    }
+  }
+
+  const answer = await ask('/graphql?a=b', { host: 'api.github.com', authorization: 'Bearer PH_github_1' }, '{"query":""}');
+  assert.equal(answer.statusCode, 201);
+  assert.equal(answer.headers['x-from'], 'github');
+  assert.deepEqual(JSON.parse((await answer.setEncoding('utf8').toArray()).join('')), {
+    method: 'POST', url: '/graphql?a=b', host: 'api.github.com', authorization: 'Bearer PH_github_1', body: '{"query":""}',
+  });
+  assert.deepEqual([...new Set(connects)], ['api.github.com:443']);
+
+  // An event stream arrives as it is sent, not once it ends.
+  const stream = await ask('/events', { host: 'api.github.com' });
+  const [first] = await once(stream, 'data');
+  assert.match(String(first), /events/);
+  stream.destroy();
+
+  assert.equal((await ask('/', { host: 'evil@api.github.com' })).statusCode, 400);
+  proxy.close();
+  proxy.closeAllConnections();
+  const down = await ask('/user', { host: 'api.github.com' });
+  assert.equal(down.statusCode, 502);
 });
 
 test('gives git the placeholder of the repository it asks about', () => {

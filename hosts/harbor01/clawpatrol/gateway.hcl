@@ -146,7 +146,8 @@ rule "config-merge" {
   condition = <<-CEL
     http.path.matches(r'(?i)^/+graphql/*$')
     && http.method == 'POST'
-    && http.body_json.query.matches(r'^mutation PullRequest(Auto)?Merge\(\$input:(EnablePullRequestAutoMerge|MergePullRequest)Input!\)\{(enablePullRequestAutoMerge|mergePullRequest)\(input: \$input\)\{clientMutationId\}\}$')
+    && (http.body_json.query.matches(r'^mutation PullRequest(Auto)?Merge\(\$input:(EnablePullRequestAutoMerge|MergePullRequest)Input!\)\{(enablePullRequestAutoMerge|mergePullRequest)\(input: \$input\)\{clientMutationId\}\}$')
+        || http.body_json.query.matches(r'^mutation (EnablePullRequestAutoMerge|MergePullRequest)\(\$input:(EnablePullRequestAutoMerge|MergePullRequest)Input!\)\{(enablePullRequestAutoMerge|mergePullRequest)\(input:\$input\)\{pullRequest\{\.\.\.PullRequestActionSummary\}\}\}fragment PullRequestActionSummary on PullRequest\{[^()]*\}$'))
     && (http.body_json.variables.input.pullRequestId.startsWith('PR_kwDOGN_pUc')
         || !http.body_json.variables.input.pullRequestId.startsWith('PR_kwDO'))
   CEL
@@ -155,7 +156,9 @@ rule "config-merge" {
 }
 
 # The rule above reads the ID from the variables, so a merge written any other
-# way could hide it. gh pr merge always sends the accepted form.
+# way could hide it. gh pr merge and T3 Code always send the accepted forms. T3
+# Code's ends in a list of fields to return, where a parenthesis would be needed
+# to merge anything else.
 rule "merge-form" {
   endpoint  = https.forge01
   priority  = 20
@@ -164,9 +167,10 @@ rule "merge-form" {
     && http.method == 'POST'
     && http.body_json.query.matches(r'\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b')
     && !http.body_json.query.matches(r'^mutation PullRequest(Auto)?Merge\(\$input:(EnablePullRequestAutoMerge|MergePullRequest)Input!\)\{(enablePullRequestAutoMerge|mergePullRequest)\(input: \$input\)\{clientMutationId\}\}$')
+    && !http.body_json.query.matches(r'^mutation (EnablePullRequestAutoMerge|MergePullRequest)\(\$input:(EnablePullRequestAutoMerge|MergePullRequest)Input!\)\{(enablePullRequestAutoMerge|mergePullRequest)\(input:\$input\)\{pullRequest\{\.\.\.PullRequestActionSummary\}\}\}fragment PullRequestActionSummary on PullRequest\{[^()]*\}$')
   CEL
   verdict   = "deny"
-  reason    = "Merge with gh pr merge; other GraphQL merge requests are refused."
+  reason    = "Merge with gh pr merge or T3 Code; other GraphQL merge requests are refused."
 }
 
 # Without a branch name in a readable place, main cannot be told apart.

@@ -85,6 +85,14 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 
    GitHub の設定画面で「GitHub CLI」の認可を取り消さない。ゲートウェイも同じアプリとして認可されるので、一緒に使えなくなる。
 
+5. **T3 Code のサーバーを再起動する。** ゲートウェイへのソケットは起動したときにしか読まれない。動いているスレッドは止まる。
+
+   ```sh
+   launchctl kickstart -k gui/$(id -u)/org.nix-community.home.t3code
+   ```
+
+   Settings → Source control & issues の GitHub に、すべてのアカウントが並べば正しい。
+
 最後に、**`toqoz/config` の GitHub Actions を無効にする**（Settings → Actions → General）。ブランチのワークフローは、ゲートウェイを通らずに `main` を変えられる。
 
 ## 運用
@@ -102,7 +110,7 @@ forge01、remilis の順に、1 台ずつ行う。適用しただけでは何も
 
 ## harbor01 が止まっているとき
 
-harbor01 は再起動のたびにディスクの PIN を待つ。その間、参加しているマシンの gh と git は GitHub につながらない。すぐに直せないときは、そのマシンだけ一時的にゲートウェイを外す。
+harbor01 は再起動のたびにディスクの PIN を待つ。その間、参加しているマシンの gh と git は GitHub につながらない。すぐに直せないときは、そのマシンだけ一時的にゲートウェイを外す。T3 Code の PR 表示は、外している間も使えない。
 
 ```sh
 mv ~/.config/clawpatrol/wg.conf ~/.config/clawpatrol/wg.conf.off

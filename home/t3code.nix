@@ -1,6 +1,10 @@
 { config, lib, pkgs, llm-agents, ... }:
 let
   system = pkgs.stdenv.hostPlatform.system;
+  inherit (import ./lib/scripts.nix { inherit lib pkgs; }) script;
+  accounts = script "t3code-accounts" ./git-identities/t3code-accounts.sh {
+    jq = lib.getExe pkgs.jq;
+  };
   # Reuse the provider CLIs the rest of the host already installs so T3 Code
   # shares their ~/.codex and ~/.claude logins and settings instead of pulling
   # a second copy of each CLI.
@@ -92,6 +96,9 @@ in
           chmod 600 "$state"
           trap - EXIT
         '');
+
+    home.activation.mergeT3CodeAccounts = lib.mkIf config.my.t3code.server.enable
+      (lib.hm.dag.entryAfter [ "linkGeneration" ] "run ${lib.getExe accounts}");
 
     # launchd cannot create the log directory, and a symlinked log target would
     # let the service write outside its own state.
