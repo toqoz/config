@@ -17,8 +17,7 @@ remilis と forge01 の gh と git は、harbor01 のゲートウェイを通っ
 
 1. **tailnet の設定を適用する。** 設定は別のリポジトリにある。次のとおりになっていればよい。
 
-   - harbor01 に `tag:harbor` が付いている。
-   - Service `svc:clawpatrol`（TCP 443）があり、`tag:harbor` のマシンが承認なしで提供できる。
+   - Service `svc:clawpatrol`（TCP 443）があり、harbor01 が提供してよいことになっている。
    - 本人の端末と forge01 から、`svc:clawpatrol` の TCP 443 と harbor01 の UDP 51820 に届く。
    - forge01 から harbor01 への SSH は拒否する。
 
