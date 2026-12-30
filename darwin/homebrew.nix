@@ -11,8 +11,8 @@
       upgrade = true;
       cleanup = "uninstall";
       # Homebrew also upgrades casks that update themselves once the installed app
-      # falls behind. Replacing OrbStack takes a password, and a deploy has no
-      # terminal to ask for it: the switch then stops with the app removed.
+      # falls behind. Replacing one can take a password, and a deploy has no
+      # terminal to ask for it: the switch then stops with the app half removed.
       extraEnv.HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS = "1";
       # Force cleanup is required for cask rename cleanup; see
       # https://github.com/nix-darwin/nix-darwin/issues/1787
