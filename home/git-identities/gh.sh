@@ -10,6 +10,13 @@ real_gh=@gh@
 real_git=@git@
 contexts=$HOME/.config/nix-contexts
 
+# T3 Code hands its agents the login it chose for their checkout, which is a
+# placeholder where the gateway holds the tokens (home/github-gateway). Agents
+# also work on other repositories, so choose for each command as usual.
+case "${GH_TOKEN-}" in
+  PH_github_*) unset GH_TOKEN ;;
+esac
+
 # The caller has chosen already: a script with its own token or configuration, or
 # a gh that this wrapper started.
 if [ -n "${GH_TOKEN-}${GITHUB_TOKEN-}${GH_CONFIG_DIR-}" ] || ! [ -d "$contexts/0" ]; then
@@ -152,5 +159,8 @@ for owner in ${owners[@]+"${owners[@]}"}; do
   if id=$(identity_for "$owner"); then run_as "$id" "$@"; fi
 done
 
-echo "gh: no account for this command, so it runs without one. Name a repository with -R, or set GITHUB_IDENTITY." >&2
+case "${1-} ${2-}" in
+  'auth token' | 'auth status' | 'config get') ;;
+  *) echo "gh: no account for this command, so it runs without one. Name a repository with -R, or set GITHUB_IDENTITY." >&2 ;;
+esac
 exec "$real_gh" "$@"

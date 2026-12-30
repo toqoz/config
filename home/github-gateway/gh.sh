@@ -10,11 +10,7 @@ real_gh=@gh@
 contexts=$HOME/.config/nix-contexts
 state=$HOME/.local/state/github-gateway
 
-context=${GH_CONFIG_DIR-}
-context=${context%/gh}
-if ! [ -e "$state/gitconfig" ] || [ "${context%/*}" != "$contexts" ] || [ -n "${GH_TOKEN-}" ]; then
-  exec "$real_gh" "$@"
-fi
+[ -e "$state/gitconfig" ] || exec "$real_gh" "$@"
 
 # Contexts can share an account, so accounts are the distinct users in context
 # order, and the gateway holds one credential for each.
@@ -41,6 +37,46 @@ account_of() {
   done
   return 1
 }
+
+# Write a gh configuration that is logged in to every account with its
+# placeholder, and that names the socket leading to the gateway.
+write_logins() {
+  local dir number count=0
+  umask 077
+  mkdir -p "$state/gh"
+  {
+    printf 'github.com:\n    users:\n'
+    for dir in "$contexts"/[0-9]*/; do
+      dir=${dir%/}
+      number=$(account_of "$dir")
+      [ "$number" -eq "$count" ] || continue
+      printf '        %s:\n            oauth_token: PH_github_%s\n' "$(<"$dir/user")" "$number"
+      count=$((count + 1))
+    done
+    printf '    user: %s\n    oauth_token: PH_github_0\n' "$(<"$contexts/0/user")"
+  } >"$state/gh/hosts.yml.$$"
+  printf 'version: "1"\nhttp_unix_socket: %s\n' "$state/api.sock" >"$state/gh/config.yml.$$"
+  mv -f "$state/gh/hosts.yml.$$" "$state/gh/hosts.yml"
+  mv -f "$state/gh/config.yml.$$" "$state/gh/config.yml"
+}
+
+# T3 Code asks gh for its logins, outside of any repository, and then calls
+# GitHub itself.
+if [ -z "${GH_CONFIG_DIR-}${GH_TOKEN-}" ] && [ -d "$contexts/0" ]; then
+  case "${1-} ${2-}" in
+    'auth token' | 'auth status' | 'config get')
+      write_logins
+      export GH_CONFIG_DIR=$state/gh
+      exec "$real_gh" "$@"
+      ;;
+  esac
+fi
+
+context=${GH_CONFIG_DIR-}
+context=${context%/gh}
+if [ "${context%/*}" != "$contexts" ] || [ -n "${GH_TOKEN-}" ]; then
+  exec "$real_gh" "$@"
+fi
 
 case "${1-} ${2-} ${3-}" in
   'auth git-credential get')

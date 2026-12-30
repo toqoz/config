@@ -209,3 +209,48 @@ test('installs over the direnv-based setup and keeps what is not its own', () =>
     }
     assert.equal(existsSync(join(box.base, 'octo-org')), false);
   }, false));
+
+test('T3 Code gets the account of each organization, next to its own settings', () => {
+  const home = mkdtempSync(join(tmpdir(), 't3code-accounts-'));
+  try {
+    const settings = join(home, '.t3/userdata/settings.json');
+    const jq = execFileSync('sh', ['-c', 'command -v jq'], { encoding: 'utf8' }).trim();
+    const script = readFileSync('home/git-identities/t3code-accounts.sh', 'utf8').replace('@jq@', jq);
+    const run = () => {
+      const result = spawnSync('bash', ['-c', script], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home } });
+      assert.equal(result.status, 0, result.stderr);
+      return result;
+    };
+
+    run();
+    assert.equal(existsSync(settings), false, 'a machine without identities is left alone');
+
+    [['Acme', 'acme-user'], ['octo', 'octo']].forEach(([org, user], id) => {
+      const dir = join(home, '.config/nix-contexts', String(id));
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'org'), org);
+      writeFileSync(join(dir, 'user'), `${user}\n`);
+    });
+    run();
+    const owners = { acme: 'acme-user', octo: 'octo' };
+    assert.deepEqual(JSON.parse(readFileSync(settings, 'utf8')).sourceControlHosts.github.hosts['github.com'], { owners });
+
+    const own = { theme: 'dark', sourceControlHosts: { github: { hosts: { 'github.com': { account: 'octo', owners: { acme: 'old', other: 'x' } } } } } };
+    writeFileSync(settings, JSON.stringify(own));
+    run();
+    assert.deepEqual(JSON.parse(readFileSync(settings, 'utf8')), {
+      theme: 'dark',
+      sourceControlHosts: { github: { hosts: { 'github.com': { account: 'octo', owners: { ...owners, other: 'x' } } } } },
+    });
+
+    const before = statSync(settings, { bigint: true });
+    run();
+    assert.equal(statSync(settings, { bigint: true }).ino, before.ino, 'an unchanged file is not replaced');
+
+    writeFileSync(settings, 'not json');
+    assert.match(run().stderr, /is not valid/);
+    assert.equal(readFileSync(settings, 'utf8'), 'not json');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

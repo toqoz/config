@@ -25,6 +25,27 @@ let
     query = "mutation PullRequestAutoMerge($input:EnablePullRequestAutoMergeInput!){enablePullRequestAutoMerge(input: $input){clientMutationId}}";
     variables.input.pullRequestId = id;
   };
+  # What the merge buttons in T3 Code send.
+  t3Merge = id: {
+    query = "mutation MergePullRequest($input:MergePullRequestInput!){mergePullRequest(input:$input){pullRequest{...PullRequestActionSummary}}}fragment PullRequestActionSummary on PullRequest{number title url headRefName baseRefName state isDraft updatedAt mergedAt closedAt headRefOid author{__typename login avatarUrl...on User{name}}autoMergeRequest{mergeMethod}isInMergeQueue mergeQueueEntry{state position}}";
+    variables.input = { pullRequestId = id; mergeMethod = "MERGE"; };
+  };
+  t3AutoMerge = id: {
+    query = lib.replaceStrings [ "MergePullRequest" "mergePullRequest" ] [ "EnablePullRequestAutoMerge" "enablePullRequestAutoMerge" ] (t3Merge id).query;
+    variables.input.pullRequestId = id;
+  };
+  t3Enqueue = id: {
+    query = lib.replaceStrings
+      [ "MergePullRequest" "mergePullRequest" "{pullRequest{...PullRequestActionSummary}}" ]
+      [ "EnqueuePullRequest" "enqueuePullRequest" "{mergeQueueEntry{pullRequest{...PullRequestActionSummary}}}" ]
+      (t3Merge id).query;
+    variables.input.pullRequestId = id;
+  };
+  # Its button that deletes a merged branch.
+  t3DeleteBranch = repositoryId: {
+    query = "mutation DeletePullRequestBranch($input:UpdateRefsInput!){updateRefs(input:$input){clientMutationId}}";
+    variables.input = { inherit repositoryId; refUpdates = [{ name = "refs/heads/x"; }]; };
+  };
   push = ref: "00a80000000000000000000000000000000000000000 1111111111111111111111111111111111111111 ${ref} report-status";
 
   request = method: path: { inherit method path; };
@@ -58,16 +79,28 @@ let
     ++ onForge01 (hold "config-merge") [
       (graphql (merge configPr))
       (graphql (autoMerge configPr))
+      (graphql (t3Merge configPr))
+      (graphql (t3AutoMerge configPr))
+      (graphql (t3Enqueue configPr))
       # An ID in the old format does not say which repository it is in.
       (graphql (merge "MDExOlB1bGxSZXF1ZXN0MQ=="))
+    ]
+    ++ onForge01 (hold "config-branch-delete") [
+      (graphql (t3DeleteBranch "R_kgDOGN_pUQ"))
+      (graphql (t3DeleteBranch "MDEwOlJlcG9zaXRvcnk0MTczMjc0NDE="))
+      (graphql (t3DeleteBranch "something-new"))
     ]
     ++ onForge01 (deny "merge-form") [
       (mutation ''mergePullRequest(input: {pullRequestId: "${configPr}"}) { clientMutationId }'')
       (mutation ''m: enablePullRequestAutoMerge(input: {pullRequestId: "${otherPr}"}) { clientMutationId }'')
       (graphql (merge otherPr // { query = "${(merge otherPr).query} "; }))
+      (graphql (t3Merge otherPr // {
+        query = lib.replaceStrings [ "{number " ] [ "{number}mutation x{mergePullRequest(input:{pullRequestId:\"${configPr}\"}){clientMutationId}}fragment y on PullRequest{" ] (t3Merge otherPr).query;
+      }))
     ]
     ++ onForge01 (deny "graphql-branch") [
       (mutation ''updateRef(input: {refId: "x", oid: "y"}) { clientMutationId }'')
+      (mutation ''updateRefs(input: {repositoryId: "R_kgDOABCDEQ", refUpdates: []}) { clientMutationId }'')
       (mutation ''createCommitOnBranch(input: {}) { clientMutationId }'')
     ]
     # A denial wins over an approval in the same request.
@@ -104,6 +137,11 @@ let
       (request "PUT" "/repos/toqoz/whit/actions/variables/NAME")
       (graphql (merge otherPr))
       (graphql (autoMerge otherPr))
+      (graphql (t3Merge otherPr))
+      (graphql (t3AutoMerge otherPr))
+      (graphql (t3Enqueue otherPr))
+      (graphql (t3DeleteBranch "R_kgDOABCDEQ"))
+      (graphql (t3DeleteBranch "MDEwOlJlcG9zaXRvcnkxMjM0NTY3ODk="))
       (mutation ''createPullRequest(input: {}) { clientMutationId }'')
       # Text that only mentions a mutation is data, not a request for it.
       (graphql { query = "mutation($body: String!) { addComment(input: {body: $body}) { clientMutationId } }"; variables.body = "mergePullRequest"; })

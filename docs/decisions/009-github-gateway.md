@@ -23,6 +23,10 @@
   - ほかの操作は止めない。
 - クライアントは `home/base.nix` に入れ、remilis と forge01 で同じものを使う。アカウントは 008 の wrapper が決め、ここではその資格情報を差し替えるだけにする。番号は GitHub アカウントの番号で、`~/.config/nix-contexts` に出てくる順に数える。複数の organization が同じアカウントを使うため。
 - ゲートウェイへの接続には、ユーザー空間の WireGuard クライアント wireproxy を使う。ループバックの HTTP プロキシになるだけで、root もシステム拡張も要らない。
+- T3 Code は、gh にはログインを尋ねるだけで、GitHub は自分で呼ぶ。リポジトリを示さずに尋ねるので、gh の wrapper は次の 3 つを渡す。
+  - 全アカウントの `PH_github_N`。どの organization をどのアカウントで読むかは、T3 Code の設定に書き込んでおく。
+  - gh の設定 `http_unix_socket` に従ってつなぐソケット。GitHub 宛ての通信だけがここに来るので、Claude や Codex の通信は harbor01 を通らない。
+  - エージェントに `GH_TOKEN` として渡された `PH_github_N` は使わない。今までどおりリポジトリから選ぶ。
 - 入口は 2 つに分ける。
   - ダッシュボードと join は、Tailscale Service `svc:clawpatrol` の 443 番で公開する。URL にマシン名とポートが入らず、誰が使えるかを Service ごとに決められる。ゲートウェイ自身は harbor01 の loopback でだけ待つ。
   - WireGuard は UDP なので Service に載せず、harbor01 の 51820 番に直接つなぐ。
@@ -42,7 +46,9 @@
 - 参加したマシンは、ゲートウェイの CA を信頼する。CA の鍵も harbor01 にある。
 - 拒否の理由は、gh には表示されるが、git には 403 としか出ない。
 - `toqoz/config` に 16 MiB を超える push をすると、ルールが中身を確かめられず、ブランチでも拒否する。
-- `gh auth token` の値で GitHub に直接つなぐツール（T3 Code の PR 表示など）は、参加したマシンでは使えなくなる。
+- `gh auth token` の値で GitHub に直接つなぐツールは、参加したマシンでは使えなくなる。T3 Code のように `http_unix_socket` に従うものは使える。
+- T3 Code は画像だけをソケットを通さずに取りに行くので、非公開リポジトリの画像は表示されないことがある。
+- T3 Code は、設定にない organization のリポジトリを 0 番のアカウントで読む。
 - ルールは GitHub の書き込み経路をすべて塞いだ証明ではない。ブランチの GitHub Actions は自分のトークンで `main` を変えられるので、`toqoz/config` では Actions を無効にする。
 - 参加できるのは macOS のマシンだけ。Linux のマシンでは launchd の部分を systemd で書き足す必要がある。
 
@@ -52,7 +58,7 @@
 - **ras01 に置く**: メモリが 1 GB しかなく、SD カードを暗号化していない。`nixos` もパスワードなしで sudo できる。
 - **すべてのマシンで同じルールにする**: アカウントの接続は減るが、forge01 に合わせると remilis の普段の push にも承認が要り、remilis に合わせると forge01 を止められない。
 - **Claw Patrol の Mac アプリ**: Network Extension がマシン全体の UDP を引き受けるので、不調のときに Tailscale まで巻き込むおそれがある。forge01 の入口は Tailscale SSH だけなので避ける。渡した引数から `--` が消える問題もある。
-- **エージェントごと `clawpatrol run` で包む**: LLM との通信まで harbor01 を通る。
+- **エージェントごと `clawpatrol run` で包む**: LLM との通信まで harbor01 を通る。T3 Code に `HTTPS_PROXY` を設定するのも同じ。
 - **前に Envoy を置く**: 通す先が 1 つしかないので、設定とプロセスが増えるだけになる。複数のサービスを 1 つの Envoy にまとめると、tailnet からは 1 つにしか見えず、サービスごとに相手を絞れない。Service の名前は変わらないので、必要になったら後から挟める。
 - **WireGuard も Service に載せる**: Service で UDP を通すには、Linux の L3 モードで、アドレスの割り当てとファイアウォールを自分で組む必要がある。
 - **権限を絞った PAT**: 漏れたときの被害は小さくなるが、期限の更新が要る。必要になったら、ルールと組み合わせる。
