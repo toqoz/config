@@ -10,7 +10,7 @@ and apps.
 | remilis | aarch64-darwin | toqoz | Development and desktop |
 | forge01 | aarch64-darwin | agent | Development subset |
 | ras01 | aarch64-linux | nixos | Raspberry Pi 3B running object storage |
-| harbor01 | x86_64-linux | nixos | GMKtec G3S with an encrypted disk |
+| harbor01 | x86_64-linux | nixos | GMKtec G3S with an encrypted disk, running the GitHub gateway |
 
 ## Set up
 
@@ -311,6 +311,7 @@ Unless noted below, these packages have no configured app self-update path.
 | ------- | ---------- |
 | android-cli | [Overlay](packages/android-cli-overlay.nix) |
 | blender | [Package](packages/blender.nix) |
+| clawpatrol | [Package](packages/clawpatrol.nix) |
 | Kanary | [Package](packages/kanary.nix) |
 | modern-web-guidance | [Package](packages/modern-web-guidance.nix) |
 | ntn | [Package](packages/ntn.nix) |
@@ -322,6 +323,7 @@ Unless noted below, these packages have no configured app self-update path.
 
 - android-cli: the overlay carries a newer version and hash than the locked nixpkgs, because `android apksim` needs 1.1.17205650. That part turns itself off once nixpkgs catches up; the rename to `android-cli` must stay, since apksim refuses to start from a parent binary with another name.
 - blender: pinned to the 4.5 LTS line, which the `blender` casks do not offer because they track the current release.
+- clawpatrol: the gateway on harbor01 and its clients on remilis and forge01 share this pin. After an update, check whether `home/github-gateway/git.sh` is still needed.
 - Kanary: automatic checks and installation are disabled in [app settings](darwin/apps/kanary.nix). Restart the app after switching.
 - vite-plus: `VP_NO_UPDATE_CHECK=1` disables update checks and notices. The wrapper installs the pinned backend on first use and restores it if the active version changes. Manual `vp upgrade` can still change the version until the next wrapper invocation.
 

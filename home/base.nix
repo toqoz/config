@@ -12,6 +12,7 @@
     ./gh.nix
     ./git.nix
     ./git-identities
+    ./github-gateway
     ./java.nix
     ./pi
     ./repo.nix

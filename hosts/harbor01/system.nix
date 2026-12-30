@@ -5,6 +5,7 @@
     nixos-hardware.nixosModules.common-cpu-intel
     nixos-hardware.nixosModules.common-pc-ssd
     disko.nixosModules.disko
+    ./clawpatrol
     ./disk.nix
     ./secure-boot.nix
     ../../nixos/base.nix
