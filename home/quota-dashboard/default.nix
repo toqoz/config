@@ -37,8 +37,8 @@ ${lib.optionalString (cfg.stack.rootUrl != "") "          - GF_SERVER_ROOT_URL=$
 
   compose = pkgs.writeText "quota-dashboard-compose.yaml" composeText;
 
-  # Colima starts at login too, and its Docker socket takes a while to appear, so
-  # wait for it before asking compose to converge.
+  # Colima starts at login too. Its Docker socket takes a while to appear, and
+  # Docker can answer before the VM has DNS, so repeat until compose succeeds.
   stackUp = pkgs.writeShellScript "quota-dashboard-stack-up" ''
     set -euo pipefail
     docker_bin=${lib.getExe config.services.colima.dockerPackage}
@@ -48,13 +48,15 @@ ${lib.optionalString (cfg.stack.rootUrl != "") "          - GF_SERVER_ROOT_URL=$
     export DOCKER_CONFIG=${lib.escapeShellArg "${stateDir}/docker"}
     mkdir -p "$DOCKER_CONFIG"
 
-    for _ in $(seq 1 150); do
-      if "$docker_bin" info >/dev/null 2>&1; then
-        break
+    for _ in $(seq 1 60); do
+      if "$docker_bin" info >/dev/null 2>&1 &&
+        "$docker_bin" compose --project-name quota-dashboard --file ${compose} up --detach --remove-orphans; then
+        exit 0
       fi
-      sleep 2
+      sleep 5
     done
-    "$docker_bin" compose --project-name quota-dashboard --file ${compose} up --detach --remove-orphans
+    echo "quota-dashboard: gave up; the next run is within 10 minutes" >&2
+    exit 1
   '';
 
   tailscaleServe = pkgs.callPackage ../../packages/tailscale-serve.nix {
