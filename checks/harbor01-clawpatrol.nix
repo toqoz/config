@@ -119,7 +119,23 @@ let
     };
     match = { endpoint = "https.${machine}"; } // case.${machine};
   };
-  fixtures = lib.listToAttrs (lib.concatMap
+  agentFixtures = name: host: path: placeholder:
+    let
+      action = { inherit host; http = request "POST" path; };
+      endpoint = "https.${name}";
+    in {
+      "forge01-${name}.json" = builtins.toJSON {
+        action = action // { http = action.http // { headers.Authorization = [ "Bearer ${placeholder}" ]; }; };
+        match = allow // { inherit endpoint; };
+      };
+      "forge01-${name}-missing-token.json" = builtins.toJSON {
+        inherit action;
+        match = deny "${name}-requires-placeholder" // { inherit endpoint; };
+      };
+    };
+  fixtures =
+    agentFixtures "codex" "chatgpt.com" "/backend-api/codex/responses" "PH_codex_subscription"
+    // agentFixtures "claude-code" "api.anthropic.com" "/v1/messages" "PH_claude_subscription" // lib.listToAttrs (lib.concatMap
     (machine: lib.imap1
       (i: case: lib.nameValuePair
         "${machine}-${lib.fixedWidthNumber 2 i}-${case.${machine}.rule or "allow"}.json"

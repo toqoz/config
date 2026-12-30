@@ -33,6 +33,7 @@
   {
     imports = [
       ../../home/base.nix
+      ../../home/github-gateway/agent.nix
       ../../home/agents/claude-code
       ../../home/agents/mcp.nix
       ../../home/agents/codex/app-server.nix
