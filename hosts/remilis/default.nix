@@ -73,6 +73,11 @@
     my.t3code.desktop.enable = true;
     my.t3code.server.servePort = 3373;
 
+    services.colima.profiles.default.settings = {
+      cpu = 8;
+      memory = 12;
+    };
+
     # Quota metrics are pushed to the otel-lgtm stack on forge01.
     my.quotaDashboard = {
       enable = true;
