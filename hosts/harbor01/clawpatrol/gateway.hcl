@@ -1,5 +1,5 @@
 # Claw Patrol policy on harbor01. Every value here is public: tokens live in the
-# gateway's own database, and the placeholders only number the GitHub accounts.
+# gateway's own database, and placeholders select a credential within each profile.
 #
 # Account N is the Nth distinct user in ~/.config/nix-contexts (git.sops.yaml),
 # as counted by home/github-gateway/gh.sh.
@@ -41,7 +41,7 @@ defaults {
   unknown_host = "passthrough"
 }
 
-# No fallback credential in the profiles below: a request without a placeholder
+# No fallback GitHub credential in the profiles below: a request without a placeholder
 # stays anonymous instead of going out as whichever account comes first.
 #
 # A machine that joins without naming a profile gets the first one, so the
@@ -61,11 +61,33 @@ endpoint "https" "forge01" {
 credential "github_oauth" "forge01-0" { endpoint = https.forge01 }
 credential "github_oauth" "forge01-1" { endpoint = https.forge01 }
 
+endpoint "https" "claude-code" { hosts = ["api.anthropic.com"] }
+endpoint "https" "codex" { hosts = ["chatgpt.com"] }
+
+credential "anthropic_oauth_subscription" "claude-code" { endpoint = https.claude-code }
+credential "openai_codex_oauth" "codex" { endpoint = https.codex }
+
 profile "forge01" {
   credentials = [
+    anthropic_oauth_subscription.claude-code,
+    openai_codex_oauth.codex,
     { placeholder = "PH_github_0", credential = github_oauth.forge01-0 },
     { placeholder = "PH_github_1", credential = github_oauth.forge01-1 },
   ]
+}
+
+rule "claude-code-requires-placeholder" {
+  endpoint  = https.claude-code
+  condition = "!('Authorization' in http.headers) || http.headers['Authorization'] != ['Bearer PH_claude_subscription']"
+  verdict   = "deny"
+  reason    = "Use gateway-agent to select the subscription credential."
+}
+
+rule "codex-requires-placeholder" {
+  endpoint  = https.codex
+  condition = "!('Authorization' in http.headers) || http.headers['Authorization'] != ['Bearer PH_codex_subscription']"
+  verdict   = "deny"
+  reason    = "Use gateway-agent to select the subscription credential."
 }
 
 # ── remilis ──────────────────────────────────────────────────────────

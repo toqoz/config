@@ -131,3 +131,16 @@ sudo security delete-certificate -c "clawpatrol gateway CA" /Library/Keychains/S
 
 1. 各 GitHub アカウントの設定で「GitHub CLI」の認可を取り消す。ディスクは暗号化されているが、省かない。
 2. すべてのマシンを、上の手順でゲートウェイから外す。
+
+## forge01 の Codex CLI と Claude Code
+
+harbor01 に設定を適用したら、ダッシュボードで `codex` を ChatGPT アカウントに、`claude-code` を Claude Pro / Max アカウントに接続する。OAuth トークンの保管と更新は harbor01 が担当する。forge01 を適用し、上記の join とトンネルの起動を済ませてから実行する。
+
+```sh
+gateway-agent codex
+gateway-agent claude
+```
+
+どちらも既存のローカル HTTP プロキシ経由でプレースホルダーを送り、ゲートウェイが上流への送信時に認証情報を差し替える。Codex は ChatGPT の Responses エンドポイントを使う。Claude Code は通常の推論用で、ローカル OAuth ログインが必要な Remote Control は対象外。
+
+導入時は各 CLI で短い質問を送り、ダッシュボードのアクションで使われた credential がそれぞれ `codex`、`claude-code` であることと、各サービスの利用状況を確認する。通常の `codex`、`claude` や既存の常駐サービスはこのコマンドを経由しない。
