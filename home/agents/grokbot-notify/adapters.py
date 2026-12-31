@@ -6,30 +6,82 @@ import re
 from store import Store, state_path
 
 
-# T3 Code prepends one provenance line to prompts it relays. It is the only text
-# allowed before the block, so quoted examples later in a prompt stay ignored.
-LEAD = r'^\s*(?:\[T3 Code:[^\]\n]*\]\s*)?'
-BLOCK = re.compile(LEAD + r'<grokbot-notify>\s*(.*?)\s*</grokbot-notify>', re.S)
-OPENING = re.compile(LEAD + r'<grokbot-notify>')
+# T3 Code may prepend one provenance line to prompts it relays.
+LEAD = re.compile(r'^\s*(?:\[T3 Code:[^\]\n]*\]\s*)?')
+OPEN = '<grokbot-notify>'
+CLOSE = '</grokbot-notify>'
+FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})')
+PLACEHOLDERS = {'BOT_ID', 'T3_THREAD_ID'}
+DECODER = json.JSONDecoder()
 
 
-def directive(prompt):
-    match = BLOCK.match(prompt)
-    if not match:
-        if OPENING.match(prompt):
-            raise ValueError('registration_invalid')
-        return None
-    try:
-        value = json.loads(match[1])
-    except ValueError:
-        raise ValueError('registration_invalid') from None
+def _mask_fences(text):
+    """Mask top-level Markdown fenced code blocks with NULs."""
+    chars = list(text)
+    offset = 0
+    fence = None
+    for line in text.splitlines(keepends=True):
+        start = offset
+        offset += len(line)
+        mask = False
+        if fence:
+            mask = True
+            if re.match(r'^ {0,3}' + re.escape(fence[0]) +
+                        r'{%d,}[ \t]*(?:\r?\n)?$' % fence[1], line):
+                fence = None
+        else:
+            opening = FENCE.match(line)
+            if opening:
+                fence = (opening[1][0], len(opening[1]))
+                mask = True
+        if mask:
+            for index in range(start, offset):
+                if chars[index] != '\n':
+                    chars[index] = '\0'
+    return ''.join(chars)
+
+
+def _classify(value):
     if isinstance(value, dict) and set(value) == {'unregister'} and value['unregister'] is True:
-        return value
+        return 'valid', value
     keys = {'grok_bot_id', 't3_code_thread_id'}
     if not isinstance(value, dict) or set(value) != keys or any(
             not isinstance(v, str) or not v.strip() or len(v) > 1024 for v in value.values()):
+        return 'invalid', None
+    if any(value[key] in PLACEHOLDERS for key in keys):
+        return 'ignore', None
+    return 'valid', value
+
+
+def _parse_block(prompt, position):
+    start = position + len(OPEN)
+    start += re.match(r'\s*', prompt[start:]).end()
+    try:
+        value, end = DECODER.raw_decode(prompt, start)
+    except (ValueError, RecursionError):
+        return 'invalid', None
+    end += re.match(r'\s*', prompt[end:]).end()
+    if not prompt.startswith(CLOSE, end):
+        return 'invalid', None
+    return _classify(value)
+
+
+def directive(prompt):
+    masked = _mask_fences(prompt)
+    lead = LEAD.match(masked)
+    leading = lead.end() if lead else 0
+    leading_status = None
+    position = masked.find(OPEN)
+    while position != -1:
+        status, value = _parse_block(prompt, position)
+        if position == leading:
+            leading_status = status
+        if status == 'valid':
+            return value
+        position = masked.find(OPEN, position + len(OPEN))
+    if leading_status == 'invalid':
         raise ValueError('registration_invalid')
-    return value
+    return None
 
 
 def visible(message):

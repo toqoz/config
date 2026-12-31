@@ -49,8 +49,7 @@ class NotificationTests(unittest.TestCase):
     def payloads(self):
         return [json.loads(row[0]) for row in self.read().db.execute('SELECT payload FROM outbox ORDER BY id')]
 
-    def test_opt_in_is_leading_and_strict(self):
-        self.assertIsNone(directive('Quoted example: ' + block()))
+    def test_leading_block_is_strict(self):
         self.assertIsNone(self.hook('UserPromptSubmit', prompt='Work'))
         self.assertFalse(self.path.exists())
         for text in ['<grokbot-notify>{', '<grokbot-notify>[]</grokbot-notify>',
@@ -60,15 +59,56 @@ class NotificationTests(unittest.TestCase):
                 directive(text)
         self.assertEqual(directive(' \n' + block())['grok_bot_id'], 'bot')
 
-    def test_t3_provenance_line_may_precede_the_block_but_nothing_else_can(self):
+    def test_block_is_recognized_anywhere_in_the_prompt(self):
+        raw = block().splitlines()[0]
+        unregister = '<grokbot-notify>{"unregister":true}</grokbot-notify>'
+        self.assertEqual(directive(block('start'))['grok_bot_id'], 'start')
+        self.assertEqual(directive('Work before\n' + block('middle'))['grok_bot_id'], 'middle')
+        self.assertEqual(directive('Work before\n' + raw)['grok_bot_id'], 'bot')
+        for prompt in [unregister, 'Work before\n' + unregister,
+                       'Work before\n' + unregister + '\nWork after']:
+            self.assertEqual(directive(prompt), {'unregister': True})
+        self.hook('UserPromptSubmit', prompt='Context first\n' + block('middle'))
+        self.hook('Stop', last_assistant_message='Done')
+        self.assertEqual([p['grok_bot_id'] for p in self.payloads()], ['middle'])
+
+    def test_top_level_fence_is_ignored(self):
+        self.assertIsNone(directive('```\n' + block('fenced') + '\n```'))
+        self.assertIsNone(directive('~~~text\n' + block('fenced') + '\n~~~'))
+        self.assertEqual(directive('```\n' + block('quoted') + '\n```\n' + block('real'))['grok_bot_id'],
+                         'real')
+
+    def test_multiple_blocks_use_first_valid_and_ignore_invalid_or_placeholder(self):
+        readme = ('<grokbot-notify>'
+                  '{"grok_bot_id":"BOT_ID","t3_code_thread_id":"T3_THREAD_ID"}'
+                  '</grokbot-notify>')
+        self.assertIsNone(directive(readme))
+        self.assertIsNone(directive('Example:\n' + readme))
+        self.assertEqual(directive(block('first') + '\n' + block('second'))['grok_bot_id'], 'first')
+        self.assertEqual(directive(readme + '\n' + block('real'))['grok_bot_id'], 'real')
+        self.assertIsNone(directive('Example: <grokbot-notify>{broken</grokbot-notify>'))
+        self.assertEqual(directive('<grokbot-notify>{broken</grokbot-notify>\n' + block('real'))[
+            'grok_bot_id'], 'real')
+        self.assertEqual(directive('Example: <grokbot-notify>{broken</grokbot-notify>\n' + block('real'))[
+            'grok_bot_id'], 'real')
+
+    def test_deeply_nested_json_falls_through_to_valid_block(self):
+        depth = 500000
+        deep = '<grokbot-notify>' + '[' * depth + ']' * depth + '</grokbot-notify>'
+        self.assertEqual(directive(deep + '\n' + block('real'))['grok_bot_id'], 'real')
+
+    def test_json_values_may_contain_the_opening_tag(self):
+        nested = ('<grokbot-notify>'
+                  '{"grok_bot_id":"bot<grokbot-notify>","t3_code_thread_id":"t3-thread"}'
+                  '</grokbot-notify>')
+        self.assertEqual(directive(nested)['grok_bot_id'], 'bot<grokbot-notify>')
+
+    def test_t3_provenance_line_may_precede_the_block(self):
         t3 = "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]"
         self.assertEqual(directive(t3 + '\n\n' + block())['grok_bot_id'], 'bot')
         self.assertEqual(directive('\n ' + t3 + '\n' + block())['t3_code_thread_id'], 't3-thread')
         self.assertEqual(directive(t3 + '\n\n<grokbot-notify>{"unregister":true}</grokbot-notify>'),
                          {'unregister': True})
-        self.assertIsNone(directive(t3 + '\n\nQuoted example: ' + block()))
-        self.assertIsNone(directive(t3 + '\n' + t3 + '\n' + block()))
-        self.assertIsNone(directive('[Other: note]\n' + block()))
         with self.assertRaises(ValueError):
             directive(t3 + '\n\n<grokbot-notify>{')
         self.assertIsNone(self.hook('UserPromptSubmit', prompt=t3 + '\nWork'))
