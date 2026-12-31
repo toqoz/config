@@ -30,6 +30,29 @@ When delegating, include the user's confirmed authorizations and explicit
 prohibitions in the brief. Preserve their scope; do not assume the child has
 the parent conversation.
 
+## Worktrees
+
+If you create a worktree, use [worktrunk](https://redirect.github.com/max-sixty/worktrunk)
+(`wt`) instead of running `git worktree add` directly. Worktrunk is separate
+from the existing `git wt` command (k1LoW/git-wt).
+
+```sh
+wt switch -c <branch>                         # new branch and worktree
+wt switch -c <branch> --base <parent-branch>  # derived or stacked PR
+wt remove <branch>                            # when done
+```
+
+- Worktrunk creates worktrees under `~/src/worktrees/<repo>/<branch>`, with
+  slashes in branch names replaced by hyphens. Worktrees that T3 creates itself
+  remain in `~/.t3/worktrees`.
+- When creating a worktree, a worktrunk hook runs `wt step copy-ignored` to
+  copy ignored dependencies and build caches, such as `node_modules/` and
+  `target/`, using copy-on-write where supported (including APFS).
+- T3's diff view watches the directory where the thread started, so changes
+  inside a separate worktree are less visible there.
+- Codex resets its working directory for each command. Set the working
+  directory to the worktree for every command that runs there.
+
 ## Debugging Mindset
 
 When something goes wrong, suspect your own code first. Do not blame frameworks, libraries, compilers, or runtimes until you have ruled out mistakes in the code you wrote or changed.
