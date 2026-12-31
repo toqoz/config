@@ -116,6 +116,20 @@ ssh agent@forge01 'limactl template yq /etc/ghalet/lima.yaml ".provision[2].scri
 初回にそのtoolchainが導入され、2回目は再取得されずに同じものが使われることを
 `rustup toolchain list` などで確認する。
 
+### スワップ
+
+テンプレートの4つ目のprovisionが、ルートディスクに4GiBの `/swapfile` を作り、`/etc/fstab` に登録して有効にする。
+何度実行しても、ファイルやfstabの行がすでにあれば作り直さない。再起動後はfstabから有効になる。`vm.swappiness` は既定値（60）のまま変えない。
+
+作成済みVMには、テンプレートを適用した後に**remilis**から次を実行する。VMやghaletの再起動は不要で、実行中のジョブはそのまま続く。
+
+```sh
+ssh agent@forge01 '/opt/homebrew/bin/limactl template yq /etc/ghalet/lima.yaml ".provision[3].script" | /opt/homebrew/bin/limactl shell --workdir=/ ghalet sudo sh -s'
+ssh agent@forge01 '/opt/homebrew/bin/limactl shell --workdir=/ ghalet sh -c "swapon --show; free -m; grep swapfile /etc/fstab; df -h /"'
+```
+
+`swapon --show` に4Gの `/swapfile` が1行だけ出て、fstabの行も1行だけなら反映できている。
+
 ### 並列数とVMのリソース
 
 **remilis**から `ghalet-vm-resize` で、同時に動かすジョブ数とVMのCPU・メモリ・ディスクを変える。渡した値だけを変え、

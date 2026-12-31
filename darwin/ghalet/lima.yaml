@@ -98,3 +98,28 @@ provision:
       for tool in "$runner_home/.cargo/bin/"*; do
         ln -sfn "$tool" "/usr/local/bin/$(basename "$tool")"
       done
+  # 4 GiB of swap so that concurrent rustc and Node jobs slow down under
+  # memory pressure instead of being OOM-killed. It lives on the root disk,
+  # the only one large enough. This runs on every boot: the file is renamed
+  # into place only once it is complete, and fstab enables it on later boots.
+  # vm.swappiness stays at its default: swap and the page cache share one
+  # disk, so favoring either would not save I/O.
+  - mode: system
+    script: |
+      #!/bin/sh
+      set -eu
+      swapfile=/swapfile
+      if [ ! -e "$swapfile" ]; then
+        trap 'rm -f "$swapfile.new"' EXIT
+        rm -f "$swapfile.new"
+        (umask 077 && fallocate -l 4GiB "$swapfile.new")
+        mkswap "$swapfile.new"
+        mv "$swapfile.new" "$swapfile"
+        trap - EXIT
+      fi
+      if ! grep -q "^${swapfile}[[:space:]]" /etc/fstab; then
+        echo "$swapfile none swap sw 0 0" >> /etc/fstab
+      fi
+      if ! grep -q "^${swapfile}[[:space:]]" /proc/swaps; then
+        swapon "$swapfile"
+      fi
