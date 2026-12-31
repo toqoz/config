@@ -124,8 +124,8 @@ ssh agent@forge01 'limactl template yq /etc/ghalet/lima.yaml ".provision[2].scri
 作成済みVMには、テンプレートを適用した後に**remilis**から次を実行する。VMやghaletの再起動は不要で、実行中のジョブはそのまま続く。
 
 ```sh
-ssh agent@forge01 'limactl template yq /etc/ghalet/lima.yaml ".provision[3].script" | limactl shell --workdir=/ ghalet sudo sh -s'
-ssh agent@forge01 'limactl shell --workdir=/ ghalet sh -c "swapon --show; free -m; grep swapfile /etc/fstab; df -h /"'
+ssh agent@forge01 '/opt/homebrew/bin/limactl template yq /etc/ghalet/lima.yaml ".provision[3].script" | /opt/homebrew/bin/limactl shell --workdir=/ ghalet sudo sh -s'
+ssh agent@forge01 '/opt/homebrew/bin/limactl shell --workdir=/ ghalet sh -c "swapon --show; free -m; grep swapfile /etc/fstab; df -h /"'
 ```
 
 `swapon --show` に4Gの `/swapfile` が1行だけ出て、fstabの行も1行だけなら反映できている。

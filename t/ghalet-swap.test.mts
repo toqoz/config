@@ -2,7 +2,7 @@
 // the guest's files. fallocate, mkswap and swapon are fakes that record calls.
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,7 @@ const scripts = [...template.matchAll(/^    script: \|\n((?:      .*\n|\n)+)/gm)
 // README applies the script to an existing VM as .provision[3].
 const swapScript = scripts[3];
 
+const noSwaps = 'Filename Type Size Used Priority\n';
 const rootfs = 'LABEL=cloudimg-rootfs / ext4 discard 0 1\n';
 
 function guest(t: { after(fn: () => void): void }) {
@@ -21,7 +22,7 @@ function guest(t: { after(fn: () => void): void }) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = { swapfile: join(dir, 'swapfile'), fstab: join(dir, 'fstab'), swaps: join(dir, 'swaps'), calls: join(dir, 'calls') };
   writeFileSync(path.fstab, rootfs);
-  writeFileSync(path.swaps, 'Filename Type Size Used Priority\n');
+  writeFileSync(path.swaps, noSwaps);
   writeFileSync(path.calls, '');
   const bin = join(dir, 'bin');
   mkdirSync(bin);
@@ -47,17 +48,24 @@ function guest(t: { after(fn: () => void): void }) {
   };
 }
 
-test('creates 4 GiB of swap once and enables it on later boots', (t) => {
+test('creates 4 GiB of swap once and enables it when it is off', (t) => {
   const { path, run, takeCalls } = guest(t);
   const first = run();
   assert.equal(first.status, 0, first.stderr);
   assert.deepEqual(takeCalls(), ['fallocate -l 4GiB /swapfile.new', 'mkswap /swapfile.new', 'swapon /swapfile']);
+  assert.equal(statSync(path.swapfile).mode & 0o777, 0o600);
   const fstab = `${rootfs}${path.swapfile} none swap sw 0 0\n`;
   assert.equal(readFileSync(path.fstab, 'utf8'), fstab);
 
   const again = run();
   assert.equal(again.status, 0, again.stderr);
   assert.deepEqual(takeCalls(), []);
+  assert.equal(readFileSync(path.fstab, 'utf8'), fstab);
+
+  writeFileSync(path.swaps, noSwaps);
+  const off = run();
+  assert.equal(off.status, 0, off.stderr);
+  assert.deepEqual(takeCalls(), ['swapon /swapfile']);
   assert.equal(readFileSync(path.fstab, 'utf8'), fstab);
 });
 
