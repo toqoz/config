@@ -58,7 +58,7 @@ def _parse_block(prompt, position):
     start += re.match(r'\s*', prompt[start:]).end()
     try:
         value, end = DECODER.raw_decode(prompt, start)
-    except ValueError:
+    except (ValueError, RecursionError):
         return 'invalid', None
     end += re.match(r'\s*', prompt[end:]).end()
     if not prompt.startswith(CLOSE, end):

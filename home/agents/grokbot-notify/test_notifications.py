@@ -92,6 +92,11 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(directive('Example: <grokbot-notify>{broken</grokbot-notify>\n' + block('real'))[
             'grok_bot_id'], 'real')
 
+    def test_deeply_nested_json_falls_through_to_valid_block(self):
+        depth = 500000
+        deep = '<grokbot-notify>' + '[' * depth + ']' * depth + '</grokbot-notify>'
+        self.assertEqual(directive(deep + '\n' + block('real'))['grok_bot_id'], 'real')
+
     def test_json_values_may_contain_the_opening_tag(self):
         nested = ('<grokbot-notify>'
                   '{"grok_bot_id":"bot<grokbot-notify>","t3_code_thread_id":"t3-thread"}'
