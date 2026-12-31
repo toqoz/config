@@ -9,7 +9,8 @@ in `kidscannon/grokbot` still need the protocol changes below before rollout.
 
 ## Registration
 
-Grok Bot puts this block at the beginning of each new native session's prompt:
+Grok Bot puts this block in each new native session's prompt, normally at the
+beginning:
 
 ```text
 <grokbot-notify>
@@ -18,11 +19,14 @@ Grok Bot puts this block at the beginning of each new native session's prompt:
 Work instructions follow here.
 ```
 
-The parser accepts leading whitespace and the single `[T3 Code: ...]` provenance
-line that T3 Code prepends to relayed prompts; no other text may precede the
-block. It ignores examples quoted later in the prompt and rejects malformed
-leading blocks. No `request_id` or `version` is
-accepted. If `T3CODE_THREAD_ID` is present, it must match the registered thread.
+The parser recognizes a block anywhere in the prompt, outside top-level Markdown
+fenced code blocks (backtick or tilde fences). When selecting a route, invalid
+blocks and blocks with placeholder values (`BOT_ID`, `T3_THREAD_ID`) are skipped
+and the first valid block wins. If no valid block exists, a malformed block at
+the very start, after optional whitespace and the single `[T3 Code: ...]`
+provenance line that T3 Code prepends to relayed prompts, is reported as
+invalid rather than silently ignored. No `request_id` or `version` is accepted.
+If `T3CODE_THREAD_ID` is present, it must match the registered thread.
 
 Routes belong to T3 threads. A separate binding maps each provider's native
 session to a route. Blockless continuations keep an existing binding across
@@ -34,7 +38,7 @@ A new block updates the route for subsequent runs. Runs already admitted keep
 their original bot and thread. Busy Pi input updates the next run's route.
 Neither success nor failure removes registration.
 
-To revoke a session's route, submit a leading block containing only
+To revoke a session's route, submit a block containing only
 `{"unregister":true}`. To revoke by T3 thread without sending a model prompt:
 
 ```sh

@@ -78,8 +78,9 @@ from the user.
 ## Grokbot Notifications
 
 Grok Bot notifications are handled by harness hooks and a background delivery
-worker. A leading `<grokbot-notify>` block registers a notification route; it is
-metadata for the hooks. Continue with the work following the block. The old
+worker. A `<grokbot-notify>` block anywhere in the prompt registers a
+notification route; it is metadata for the hooks. Continue with the work
+instructions before and after the block. The old
 `/grokbot-notify` skill has been removed; do not send a second notification from
 the model or run the delivery worker as part of a task.
 
