@@ -24,6 +24,7 @@
     ./ssh.nix
     ./tmux
     ./unfree.nix
+    ./worktrunk.nix
     ./xdg-misc.nix
     ./zsh
   ];
