@@ -45,7 +45,7 @@
   homeModule = { config, lib, ... }:
   {
     imports = [
-      ../../home/base.nix
+      ../../home/dev.nix
       ../../home/agents/claude-code
       ../../home/agents/mcp.nix
       ../../home/karabiner
