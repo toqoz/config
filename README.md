@@ -328,7 +328,6 @@ Some updates require work outside this repository:
 
 - Personal upstreams: update and publish `toqoz/t3-pstack`, then advance its lock here. Update the DeepSeek Harness application using the fork ops `sync.sh --install`; Nix manages its toolchain and service.
 - Self-updating apps: update on each Mac through the app. A Nix lock update does not select their versions.
-- ghalet runner VM on forge01: the Lima template and the ghalet deb inside the VM are updated by hand, as described in [darwin/ghalet/README.md](darwin/ghalet/README.md).
 - macOS and Xcode Command Line Tools: update through Apple's system tools on each Mac.
 - Project dependencies and project-specific runtimes: update their owning repositories and lockfiles.
 
@@ -355,7 +354,7 @@ Unless noted below, these packages have no configured app self-update path.
 - android-cli: the overlay carries a newer version and hash than the locked nixpkgs, because `android apksim` needs 1.1.17205650. That part turns itself off once nixpkgs catches up; the rename to `android-cli` must stay, since apksim refuses to start from a parent binary with another name.
 - blender: pinned to the 4.5 LTS line, which the `blender` casks do not offer because they track the current release.
 - clawpatrol: the gateway on harbor01 and its clients on remilis and forge01 share this pin. After an update, check whether `home/github-gateway/git.sh` is still needed.
-- ghalet: runs on builder01. The runner VM on forge01 pins its own version in `darwin/ghalet/lima.yaml`; update both together.
+- ghalet: runs on builder01. Update the fork pin in [packages/ghalet.nix](packages/ghalet.nix) and deploy builder01.
 - Kanary: automatic checks and installation are disabled in [app settings](darwin/apps/kanary.nix). Restart the app after switching.
 - vite-plus: `VP_NO_UPDATE_CHECK=1` disables update checks and notices. The wrapper installs the pinned backend on first use and restores it if the active version changes. Manual `vp upgrade` can still change the version until the next wrapper invocation.
 
@@ -366,11 +365,10 @@ Casks with `auto_updates true` use their app updater. Brew also upgrades them wh
 
 | Update path | Packages |
 | ----------- | -------- |
-| Brew on switch | Formulas `lima` (forge01 only), `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
+| Brew on switch | Formulas `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
 | App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `lark`, `linear`, `notion-calendar`, `paper-design`, `rex-app`, `zed` |
 
-Cask policies checked on 2026-12-24. Definitions live in `darwin/apps/` and
-`darwin/ghalet/`.
+Cask policies checked on 2026-12-24. Definitions live in `darwin/apps/`.
 
 To force an update when an app updater falls behind:
 

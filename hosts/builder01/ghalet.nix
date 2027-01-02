@@ -1,5 +1,4 @@
 # GitHub Actions runners directly on this Mac for a private repository's CI.
-# The Linux runner on forge01 is a VM and lives in darwin/ghalet.
 #
 # ghalet runs as `controller` and starts each job as `runner`. Both are standard
 # accounts, so jobs have no sudo, do not control tailscaled, and cannot read

@@ -1,7 +1,6 @@
 # builder01 の GitHub Actions runner 運用
 
 `builder01` は、非公開リポジトリのCIで使うMac。[ghalet](https://redirect.github.com/Songmu/ghalet)をVMなしで動かす。
-Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で動かす。
 
 以下は、非公開リポジトリ `OWNER/REPO`（実際の名前に置き換える）とworkflowの
 `runs-on: builder01-macos` を使う例。organization単位で使う場合は `--scope ORG` と
