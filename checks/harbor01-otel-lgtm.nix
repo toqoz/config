@@ -37,6 +37,11 @@ assert lib.assertMsg (
   && !(lib.hasInfix "0.0.0.0" api.serviceConfig.ExecStart)
 ) "the quota API must run as a dynamic user and read the stack's loopback Prometheus";
 assert lib.assertMsg (
+  harbor01.networking.firewall.interfaces.${cfg.tailnetInterface}.allowedTCPPorts
+    == [ cfg.api.port ]
+  && !(lib.elem cfg.api.port harbor01.networking.firewall.allowedTCPPorts)
+) "the quota API HTTPS port must be open on the tailnet interface only";
+assert lib.assertMsg (
   apiServe.enable
   && lib.elem "tailscale-serve.service" apiServe.partOf
   && lib.hasInfix "https=${toString cfg.api.port}" apiServe.serviceConfig.ExecStart

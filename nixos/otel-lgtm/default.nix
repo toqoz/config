@@ -67,6 +67,12 @@ in
       '';
     };
 
+    tailnetInterface = mkOption {
+      type = types.str;
+      default = "tailscale0";
+      description = "The only interface on which the quota API HTTPS port is open.";
+    };
+
     api = {
       enable = lib.mkEnableOption "the read-only quota JSON API";
 
@@ -130,6 +136,12 @@ in
         "${provider}:/otel-lgtm/grafana/conf/provisioning/dashboards/quota-provider.yaml:ro"
       ];
     };
+
+    # Host Serve listens on the node's tailnet address, so the NixOS firewall
+    # has to allow the API port there. The service endpoints are handled by
+    # tailscaled's Service VIP and do not need a host firewall rule.
+    networking.firewall.interfaces.${cfg.tailnetInterface}.allowedTCPPorts =
+      lib.mkIf (cfg.api.enable && cfg.api.tailscaleServe) [ cfg.api.port ];
 
     # tailscaled terminates TLS and forwards the bytes. An http:// target would
     # make port 443 speak plain HTTP, and https:// expects TLS on the backend.
