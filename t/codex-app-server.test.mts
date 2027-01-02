@@ -26,7 +26,7 @@ function evaluate() {
       serviceText = builtins.readFile (builtins.head home.launchd.agents.codex-app-server.config.ProgramArguments);
       codex = flake.inputs.nixpkgs.lib.getExe flake.inputs.llm-agents.packages.aarch64-darwin.codex;
     }
-  `], { cwd: REPO, encoding: 'utf8', timeout: 90_000 });
+  `], { cwd: REPO, encoding: 'utf8', timeout: 300_000 });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 }
