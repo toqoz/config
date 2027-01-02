@@ -8,6 +8,7 @@
 
 host=@host@
 log=@log@
+vault='@vault@'
 title='@title@'
 
 if [ "$#" -ne 0 ]; then
@@ -20,14 +21,23 @@ die() {
   exit 1
 }
 
-remote() {
+# Runs a command where the log is.
+if [ -e "$log" ]; then
+  where="this machine"
+  on_host() { bash -c "$1"; }
+else
+  where=$host
   # The command expands on this side on purpose.
   # shellcheck disable=SC2029
-  ssh -o ConnectTimeout=10 "$host" "$1"
-}
+  on_host() { ssh -o ConnectTimeout=10 "$host" "$1"; }
+fi
+
+# The `op` function of the interactive shell, run as a script: it signs in with
+# the service account from the Keychain, which the plain command would not use.
+op() { zsh -f @op@ "$@"; }
 
 sign_in_urls() {
-  remote "grep -aoE 'https?://[^/[:space:]]+/[?]token=[A-Za-z0-9_-]+' $log || true" </dev/null
+  on_host "grep -aoE 'https?://[^/[:space:]]+/[?]token=[A-Za-z0-9_-]+' $log || true" </dev/null
 }
 
 # Overwrites each token given on stdin with as many asterisks. DSH keeps the log
@@ -50,10 +60,10 @@ blank='
 '
 
 urls=$(sign_in_urls)
-[ -n "$urls" ] || die "no token in $log on $host; it has been saved already, or DSH has not finished starting"
+[ -n "$urls" ] || die "no token in $log on $where; it has been saved already, or DSH has not finished starting"
 url=${urls##*$'\n'}
 
-id=$(op item list --format json | @jq@ -r --arg title "$title" '
+id=$(op item list --vault "$vault" --format json | @jq@ -r --arg title "$title" '
   map(select(.title == $title))
   | if length > 1 then error("more than one item is called \($title)") else .[0].id // empty end')
 
@@ -66,9 +76,9 @@ fill='
       else . end)'
 
 if [ -n "$id" ]; then
-  op item get "$id" --reveal --format json |
+  op item get "$id" --vault "$vault" --reveal --format json |
     @jq@ --rawfile url <(printf '%s' "$url") "$fill" |
-    op item edit "$id" >/dev/null
+    op item edit "$id" --vault "$vault" >/dev/null
 else
   id=$(@jq@ -n --arg title "$title" --rawfile url <(printf '%s' "$url") '{
       title: $title,
@@ -78,23 +88,23 @@ else
         { id: "sign_in_url", type: "CONCEALED", label: "sign-in URL" }
       ]
     } | '"$fill" |
-    op item create --url "${url%%[?]*}" --format json - |
+    op item create --vault "$vault" --url "${url%%[?]*}" --format json - |
     @jq@ -r .id)
 fi
 
-op item get "$id" --reveal --format json |
+op item get "$id" --vault "$vault" --reveal --format json |
   @jq@ -e --rawfile url <(printf '%s' "$url") '
     [.fields[] | select(.id == "password" or .label == "sign-in URL").value]
     | sort == ([$url, ($url | sub(".*token="; ""))] | sort)' >/dev/null ||
   die "1Password did not keep the token in \"$title\"; the log is unchanged"
-echo "Saved to 1Password: $title"
+echo "Saved to 1Password: $title in $vault"
 
-printf '%s\n' "$urls" | sed 's/.*token=//' | sort -u | remote "/usr/bin/perl -e '$blank' $log"
-
-# Tailscale SSH can report success for a command that failed, so look again.
+# Another look at the log decides whether this worked, not the exit status:
+# Tailscale SSH can report success for a command that failed.
+printf '%s\n' "$urls" | sed 's/.*token=//' | sort -u | on_host "/usr/bin/perl -e '$blank' $log" || true
 left=$(sign_in_urls)
 if [ -n "$left" ]; then
-  [ "${left##*$'\n'}" = "$url" ] && die "could not blank the token in $log on $host"
+  [ "${left##*$'\n'}" = "$url" ] && die "could not blank the token in $log on $where"
   die "DSH restarted meanwhile and printed a new token; run dsh-token again"
 fi
-echo "Blanked in the log on $host"
+echo "Blanked in the log on $where"

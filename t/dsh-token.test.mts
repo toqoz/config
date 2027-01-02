@@ -2,10 +2,12 @@
 // - the newest token is in 1Password before any token leaves the log;
 // - the log keeps its inode, its length, and everything else in it, because DSH
 //   has it open;
-// - tokens stay out of command arguments and out of the output.
+// - tokens stay out of command arguments and out of the output;
+// - every call to 1Password uses the service account and names the vault.
 //
-// A stub `ssh` runs the remote commands here, and a stub `op` keeps its items in
-// a JSON file. The real 1Password CLI is not involved.
+// The real home/zsh/functions/op signs in, with a stub `security` as the
+// Keychain. A stub `ssh` runs the remote commands here, and a stub `op` keeps
+// its items in a JSON file. The real 1Password CLI is not involved.
 
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
@@ -16,6 +18,8 @@ import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 
 const TITLE = 'DSH forge01';
+const VAULT = 'Shared with Agents of Forge';
+const SERVICE_ACCOUNT = 'ops_service-account';
 const ROOT = 'https://forge01.example.ts.net:3080/';
 const OLD = 'old-Token_'.padEnd(43, 'a');
 const NEW = 'new-Token_'.padEnd(43, 'b');
@@ -24,7 +28,7 @@ const line = (token: string): string => `dsh web: ${ROOT}?token=${token}\n`;
 const LOG = `日本語の行\n${line(OLD)}something else: token=unrelated\n${line(NEW)}ready\n`;
 
 type Field = { id: string; label: string; type?: string; purpose?: string; value?: string };
-type Item = { id: string; title: string; category?: string; urls?: { href: string }[]; fields: Field[] };
+type Item = { id: string; title: string; vault?: string; category?: string; urls?: { href: string }[]; fields: Field[] };
 
 const OP = `
 const fs = require('node:fs');
@@ -35,6 +39,8 @@ const items = JSON.parse(fs.readFileSync(ITEMS, 'utf8'));
 const save = () => fs.writeFileSync(ITEMS, JSON.stringify(items));
 const print = (value) => console.log(JSON.stringify(value));
 const [, verb, id] = args;
+if (process.env.OP_SERVICE_ACCOUNT_TOKEN !== '${SERVICE_ACCOUNT}') { console.error('no service account'); process.exit(1); }
+if (args[args.indexOf('--vault') + 1] !== '${VAULT}') { console.error('no vault'); process.exit(1); }
 if (OP_MODE === 'signed-out') { console.error('not signed in'); process.exit(1); }
 if (verb === 'list') print(items.map(({ id, title }) => ({ id, title })));
 if (verb === 'get') {
@@ -54,12 +60,14 @@ if (verb === 'create' || verb === 'edit') {
 }
 `;
 
-function setup(t: TestContext, { log = LOG, items = [] as Item[] } = {}) {
+function setup(t: TestContext, { log = LOG, items = [] as Item[], over = 'ssh' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-token-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const logFile = join(dir, 'stdout.log');
   const itemsFile = join(dir, 'items.json');
   const calls = join(dir, 'calls');
+  // Over SSH the path exists only on the other side.
+  const remoteLog = join(dir, 'on-forge01', 'stdout.log');
   writeFileSync(logFile, log);
   writeFileSync(itemsFile, JSON.stringify(items));
   const executable = (name: string, text: string): void => {
@@ -73,11 +81,15 @@ function setup(t: TestContext, { log = LOG, items = [] as Item[] } = {}) {
     [ "$1" = agent@forge01 ] || exit 255
     printf 'ssh %s\\n' "$2" >>"$CALLS"
     if [ -n "\${SSH_READ_ONLY-}" ] && [[ $2 == */perl* ]]; then exit 0; fi
-    exec bash -c "$2"`);
+    exec bash -c "\${2//"$REMOTE_LOG"/$LOG_FILE}"`);
+  executable('security', `#!/usr/bin/env bash
+    [ "$*" = "find-generic-password -s 1password-cli -a service-account-token -w" ] && echo ${SERVICE_ACCOUNT}`);
   const values: Record<string, string> = {
     host: 'agent@forge01',
-    log: logFile,
+    log: over === 'ssh' ? remoteLog : logFile,
+    vault: VAULT,
     title: TITLE,
+    op: join(process.cwd(), 'home/zsh/functions/op'),
     jq: execFileSync('sh', ['-c', 'command -v jq'], { encoding: 'utf8' }).trim(),
   };
   // The options that writeShellApplication puts in front of the script.
@@ -93,7 +105,8 @@ function setup(t: TestContext, { log = LOG, items = [] as Item[] } = {}) {
       timeout: 20_000,
       env: {
         ...process.env, PATH: `${dir}:${process.env.PATH}`,
-        CALLS: calls, ITEMS: itemsFile, LOG_FILE: logFile, LATER_LINE: line(LATER), ...env,
+        OP_SERVICE_ACCOUNT_TOKEN: '', __NIX_DARWIN_SET_ENVIRONMENT_DONE: '1',
+        CALLS: calls, ITEMS: itemsFile, LOG_FILE: logFile, REMOTE_LOG: remoteLog, LATER_LINE: line(LATER), ...env,
       },
     }),
   };
@@ -101,8 +114,8 @@ function setup(t: TestContext, { log = LOG, items = [] as Item[] } = {}) {
 
 const value = (item: Item, label: string) => item.fields.find((field) => field.label === label)?.value;
 
-test('saves the newest token in a new item and blanks every token in place', (t) => {
-  const w = setup(t);
+for (const over of ['ssh', 'local']) test(`saves the newest token in a new item and blanks every token in place (${over})`, (t) => {
+  const w = setup(t, { over });
   const before = statSync(w.logFile);
   const r = w.run();
   assert.equal(r.status, 0, r.stderr);
@@ -120,7 +133,8 @@ test('saves the newest token in a new item and blanks every token in place', (t)
   const after = statSync(w.logFile);
   assert.deepEqual([after.ino, after.size], [before.ino, before.size]);
 
-  for (const token of [OLD, NEW]) {
+  assert.equal(w.calls().includes('ssh '), over === 'ssh');
+  for (const token of [OLD, NEW, SERVICE_ACCOUNT]) {
     assert.ok(!w.calls().includes(token), 'a token is in the arguments of a command');
     assert.ok(!(r.stdout + r.stderr).includes(token), 'a token is in the output');
   }

@@ -85,6 +85,8 @@ let
   };
 in
 {
+  imports = [ ./token.nix ];
+
   home.packages = [ package (lib.hiPrio pnpm) ];
   home.sessionVariables.DSH_NODE = lib.getExe node;
 
