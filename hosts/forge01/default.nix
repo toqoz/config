@@ -32,7 +32,7 @@
   homeModule = { ... }:
   {
     imports = [
-      ../../home/base.nix
+      ../../home/dev.nix
       ../../home/agents/claude-code
       ../../home/agents/mcp.nix
       ../../home/agents/codex/app-server.nix
