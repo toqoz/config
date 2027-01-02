@@ -120,7 +120,7 @@ test('xcode opens the App Store when missing and configures an installed app', (
 test('nix installs with flakes only when nix is missing', () => {
   withDir((dir) => {
     stub(dir, 'curl', 'echo "installer $*" >>"$STUB_DIR/calls"\necho "echo installer-body"');
-    stub(dir, 'sh', 'echo "sh $*" >>"$STUB_DIR/calls"');
+    stub(dir, 'sh', 'cat >/dev/null\necho "sh $*" >>"$STUB_DIR/calls"');
 
     const missing = run('nix.sh', dir);
     assert.equal(missing.status, 0, missing.stderr);

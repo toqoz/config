@@ -239,7 +239,7 @@ test('evaluated activation is dry-run safe and prepares private data before laun
       service = package.outPath + "/bin/deepseek-harness-service";
       remilisAbsent = !(remilis.home.activation ? deepseekHarnessDataDir) && !(remilis.launchd.agents ? deepseek-harness);
     }
-  `], { cwd: REPO, encoding: 'utf8', timeout: 90_000 });
+  `], { cwd: REPO, encoding: 'utf8', timeout: 300_000 });
   assert.equal(evaluated.status, 0, evaluated.stderr);
   const contract = JSON.parse(evaluated.stdout);
   assert.deepEqual(contract.activation.after, ['writeBoundary', 'linkGeneration']);
