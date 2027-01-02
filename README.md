@@ -14,7 +14,11 @@ and apps.
 
 ## Set up
 
-On the target Apple Silicon Mac, install any missing prerequisites:
+One-time work to bring a new machine under this configuration. For routine
+updates after that, see [Update](#update).
+
+Every host follows the same five steps below. The per-host sections after
+that cover what only some machines need.
 
 1. Install Xcode from the App Store (Apple ID sign-in required) and wait for installation to finish, then accept its license and download the iOS platform. A full Xcode install also provides the Command Line Tools, so `xcode-select --install` is not needed. Xcode is deliberately managed by hand; see [docs/decisions/010-manual-xcode-install.md](docs/decisions/010-manual-xcode-install.md).
 
@@ -40,33 +44,29 @@ On the target Apple Silicon Mac, install any missing prerequisites:
 
    Open a new terminal before continuing.
 
-Keep the installer's `!include nix.custom.conf` directive in `/etc/nix/nix.conf`.
+   Keep the installer's `!include nix.custom.conf` directive in `/etc/nix/nix.conf`.
 
-Clone only if this checkout does not already exist. Keep it at this path because some tool configurations link into it.
+4. Clone this repository to this exact path. Activation links tool configurations (zed, rex, starship, and others) straight into the checkout with out-of-store symlinks, so edits apply without a rebuild. Running `switch-<host>` from a remote flake reference works but leaves those symlinks dangling, so always clone first.
 
-```sh
-mkdir -p "$HOME/src/github.com/ToQoz"
-git clone https://github.com/toqoz/config.git "$HOME/src/github.com/ToQoz/config"
-cd "$HOME/src/github.com/ToQoz/config"
-```
+   ```sh
+   mkdir -p "$HOME/src/github.com/ToQoz"
+   git clone https://github.com/toqoz/config.git "$HOME/src/github.com/ToQoz/config"
+   cd "$HOME/src/github.com/ToQoz/config"
+   ```
 
-Back up existing Git, shell, Codex, and skill configuration before the first activation.
-Activation synchronizes skill directories and replaces Codex settings while preserving its `projects` table.
-**Homebrew activation uninstalls formulae and casks not selected by this host.**
+5. Back up existing Git, shell, Codex, and skill configuration, then run this Mac's switch app from the integrated `main` checkout, not a worktree. Activation synchronizes skill directories and replaces Codex settings while preserving its `projects` table. **Homebrew activation uninstalls formulae and casks not selected by this host.**
 
-Run the command for this Mac from the integrated `main` checkout, not a worktree:
-
-| Host | Build without activation | Build and apply |
-| ---- | ------------------------ | --------------- |
-| remilis | `nix run .#build-remilis` | `nix run .#switch-remilis` |
-| forge01 | `nix run .#build-forge01` | `nix run .#switch-forge01` |
+   | Host | Build without activation | Build and apply |
+   | ---- | ------------------------ | --------------- |
+   | remilis | `nix run .#build-remilis` | `nix run .#switch-remilis` |
+   | forge01 | `nix run .#build-forge01` | `nix run .#switch-forge01` |
 
 After the first activation, run `asdf install` to install the configured runtimes.
 
 On either host, open a new terminal after activation so new session variables such as `JAVA_HOME` and `ANDROID_NDK_HOME` take effect.
 Log into services separately on each Mac. Do not copy tokens, SSH private keys, or Keychain data.
 
-### Build ras01
+### Set up ras01
 
 From the checkout on ras01, build the NixOS configuration without activation:
 
@@ -87,34 +87,6 @@ nix run .#switch-ras01
 
 This command uses sudo and changes the running system. The switch app is
 available on `aarch64-linux`.
-
-## Update
-
-| App | Run on | Applies | Use for |
-| --- | ------ | ------- | ------- |
-| `build-<host>` | Either Mac | Nothing; it only builds this checkout | Checking a change |
-| `switch-<host>` | The target Mac | This checkout, with sudo | First activations and the changes listed below |
-| `deploy-remilis` | remilis | GitHub's `main`, as root under launchd, started with sudo | Routine remilis updates |
-| `deploy-forge01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine forge01 updates |
-
-For a routine update, push integrated changes, then run the host's deploy app from that host:
-
-```sh
-nix run .#deploy-remilis
-```
-
-For forge01, run from remilis:
-
-```sh
-nix run .#deploy-forge01
-```
-
-Each deploy lists the commits since the last deploy, fast-forwards the checkout, starts the launchd job `net.toqoz.nix-deploy`, and prints the job's log until the switch ends.
-The job keeps running if the terminal or connection drops; its log is `/var/log/nix-deploy.log`.
-If the checkout is not on a clean `main`, the deploy continues with a warning and the linked settings stay as they are.
-
-`deploy-remilis` asks for Touch ID or the password through `sudo -k` on every run.
-Coding agents run as `toqoz` too, so that prompt is the boundary that keeps them from applying `main` as root; do not add a passwordless rule for `toqoz`.
 
 ### Set up deploys to remilis
 
@@ -154,6 +126,37 @@ Do this once, on forge01's screen (Screen Sharing works).
    ssh deploy@forge01 true
    sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
    ```
+
+## Update
+
+Routine operations once a machine is set up. Day to day, work happens on
+remilis: commit integrated changes, push, then run the host's deploy app.
+
+| App | Run on | Applies | Use for |
+| --- | ------ | ------- | ------- |
+| `build-<host>` | Either Mac | Nothing; it only builds this checkout | Checking a change |
+| `switch-<host>` | The target Mac | This checkout, with sudo | First activations and the changes listed below |
+| `deploy-remilis` | remilis | GitHub's `main`, as root under launchd, started with sudo | Routine remilis updates |
+| `deploy-forge01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine forge01 updates |
+
+For a routine update, push integrated changes, then run the host's deploy app from that host:
+
+```sh
+nix run .#deploy-remilis
+```
+
+For forge01, run from remilis:
+
+```sh
+nix run .#deploy-forge01
+```
+
+Each deploy lists the commits since the last deploy, fast-forwards the checkout, starts the launchd job `net.toqoz.nix-deploy`, and prints the job's log until the switch ends.
+The job keeps running if the terminal or connection drops; its log is `/var/log/nix-deploy.log`.
+If the checkout is not on a clean `main`, the deploy continues with a warning and the linked settings stay as they are.
+
+`deploy-remilis` asks for Touch ID or the password through `sudo -k` on every run.
+Coding agents run as `toqoz` too, so that prompt is the boundary that keeps them from applying `main` as root; do not add a passwordless rule for `toqoz`.
 
 ### When to switch instead of deploying
 
