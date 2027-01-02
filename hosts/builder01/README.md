@@ -60,24 +60,17 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
    bash hosts/builder01/scripts/tailscale.sh
    ```
 
-8. ジョブ用のRustを入れる。forge01のVMと同じくrustupをrunnerのホームに導入し、
-   proxyを `/usr/local/bin` にリンクする。
+8. `bash scripts/open-nix-deploy-fda.sh` を実行し、Finder に表示された
+   `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy.app` を System Settings の Full Disk Access に追加する。
+9. remilisのcheckoutで、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
+   organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
 
    ```sh
-   bash hosts/builder01/scripts/runner-tools.sh
+   bash hosts/builder01/scripts/app-setup.sh OWNER/REPO
    ```
 
-9. `bash scripts/open-nix-deploy-fda.sh` を実行し、Finder に表示された
-   `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy.app` を System Settings の Full Disk Access に追加する。
-10. remilisのcheckoutで、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
-    organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
-
-    ```sh
-    bash hosts/builder01/scripts/app-setup.sh OWNER/REPO
-    ```
-
-11. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。
-12. builder01の `steward` で、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
+10. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。
+11. builder01の `steward` で、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
 
     ```sh
     bash hosts/builder01/scripts/verify.sh
@@ -106,10 +99,9 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
 Linuxのforge01 VMと違い、macOSでは次のものを個別に用意する。
 
 - **ビルドツール**: Xcode Command Line Tools（`git`、`make`、`clang`）をルートのREADMEに従って入れる。
-- **Rust**: `hosts/builder01/scripts/runner-tools.sh` が rustup 1.29.4 を `/Users/runner` に導入し、
-  `rustup`、`cargo`、`rustc` などのproxyを `/usr/local/bin` にリンクする。
-  既定のtoolchainは `stable`。リポジトリの `rust-toolchain.toml` に従い、toolchainとcargoキャッシュは
-  `/Users/runner/.rustup` と `.cargo` に残ってジョブ間で共有される。再実行しても導入済みなら入れ直さない。
+- **Rust**: [ghalet.nix](ghalet.nix) の `environment.systemPackages` で nixpkgs の `cargo` と `rustc` を入れている。
+  ジョブのPATHに入り、版はflakeのnixpkgsに固定される。`rust-toolchain.toml` による版の自動選択はない。
+  cargoのキャッシュは `/Users/runner/.cargo` に残り、ジョブ間で共有される。
 - **Playwright**: macOSには必要なライブラリとCJKフォントがあるため、追加パッケージは要らない。
   workflowでは `npx playwright install chromium` を `--with-deps` なしで実行する。
   ブラウザは `/Users/runner/Library/Caches/ms-playwright` に残り、ジョブ間で共有される。

@@ -21,7 +21,9 @@ in
     }
   ];
 
-  environment.systemPackages = [ ghalet ];
+  # Rust is on the jobs' PATH via /run/current-system/sw/bin. Nix owns the
+  # toolchain, so it updates with the flake instead of a per-account install.
+  environment.systemPackages = [ ghalet pkgs.cargo pkgs.rustc ];
 
   # Upstream's packaging/sudoers with the names used here. ghalet also needs to
   # be in the primary group of the job account; both have macOS's default, staff.
