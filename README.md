@@ -21,6 +21,7 @@ On the target Apple Silicon Mac, install any missing prerequisites:
    ```sh
    sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
    sudo xcodebuild -license accept
+   sudo xcodebuild -runFirstLaunch
    xcodebuild -downloadPlatform iOS
    ```
 
