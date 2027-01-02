@@ -48,9 +48,14 @@ that cover what only some machines need.
    curl -sSfL https://artifacts.nixos.org/nix-installer | sh -s -- install --enable-flakes
    ```
 
-   Open a new terminal before continuing.
+   Open a new terminal before running `nix`, or load the installer's environment in the current shell:
 
-   The installer adds `!include nix.custom.conf` to `/etc/nix/nix.conf` by default. Do not remove it; this repository's Nix settings are loaded through that include.
+   ```sh
+   . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+   ```
+
+   > [!IMPORTANT]
+   > The installer adds `!include nix.custom.conf` to `/etc/nix/nix.conf` by default. Do not remove it; this repository's Nix settings are loaded through that include.
 
 5. Clone this repository to this exact path. Activation links tool configurations (zed, rex, starship, and others) straight into the checkout with out-of-store symlinks, so edits apply without a rebuild. Running `switch-<host>` from a remote flake reference works but leaves those symlinks dangling, so always clone first.
 
