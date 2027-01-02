@@ -189,10 +189,11 @@ export async function updatePackage(
 }
 
 async function defaultFetchJson(url: string, headers: Record<string, string> = {}): Promise<any> {
+  const isGithubApi = new URL(url).hostname === 'api.github.com';
   const response = await fetch(url, {
     headers: {
       'User-Agent': 'toqoz-config-updater',
-      ...(process.env.GH_TOKEN ? { Authorization: `Bearer ${process.env.GH_TOKEN}` } : {}),
+      ...(isGithubApi && process.env.GH_TOKEN ? { Authorization: `Bearer ${process.env.GH_TOKEN}` } : {}),
       ...headers,
     },
   });
