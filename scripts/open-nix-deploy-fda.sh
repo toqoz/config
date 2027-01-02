@@ -3,9 +3,9 @@
 # so it can be added to the list. The grant itself cannot be made from a command.
 set -euo pipefail
 
-launcher=${NIX_DEPLOY_LAUNCHER:-/Library/PrivilegedHelperTools/net.toqoz.nix-deploy}
+launcher=${NIX_DEPLOY_LAUNCHER:-/Library/PrivilegedHelperTools/net.toqoz.nix-deploy.app}
 
-if [ ! -x "$launcher" ]; then
+if [ ! -e "$launcher" ]; then
   echo "error: $launcher is not installed; run switch-<host> first" >&2
   exit 1
 fi

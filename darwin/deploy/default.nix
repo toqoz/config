@@ -12,17 +12,41 @@
 let
   job = import ./job.nix;
   cfg = config.my.nixDeploy;
-  launcher = pkgs.runCommandCC "nix-deploy-launcher"
+  bundle = pkgs.runCommandCC "nix-deploy-launcher"
     {
       # The installed copy outlives this store path, so it must not load
       # anything garbage collection can delete.
       allowedReferences = [ ];
     }
     ''
+      mkdir -p "$out/Contents/MacOS"
       # The linker puts the output file name in the code signature. Link under a
       # fixed name, or the signature refers to this store path.
       $CC -O2 -Wall -Wextra -Werror -o ${job.label} ${./launcher.c}
-      mv ${job.label} "$out"
+      mv ${job.label} "$out/Contents/MacOS/${job.label}"
+      cat > "$out/Contents/Info.plist" <<'EOF'
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+      <dict>
+        <key>CFBundleIdentifier</key>
+        <string>${job.label}</string>
+        <key>CFBundleName</key>
+        <string>${job.label}</string>
+        <key>CFBundleExecutable</key>
+        <string>${job.label}</string>
+        <key>CFBundlePackageType</key>
+        <string>APPL</string>
+        <key>CFBundleVersion</key>
+        <string>1</string>
+        <key>CFBundleShortVersionString</key>
+        <string>1.0</string>
+        <key>LSBackgroundOnly</key>
+        <true/>
+      </dict>
+      </plist>
+      EOF
+      /usr/bin/codesign --force --sign - --identifier ${job.label} "$out"
     '';
 in
 {
@@ -66,16 +90,20 @@ in
   config = {
     # macOS lets only approved programs modify signed app bundles, whatever the
     # user, and Home Manager, nix-darwin, and Brew all do so during activation.
-    # Full Disk Access granted to this launcher covers the whole job. The grant is
-    # tied to the file's code hash, which changes with every compiler update, so
-    # install it once and never replace it. To change it, delete the installed
-    # copy, switch, and grant access again.
+    # Full Disk Access granted to this app bundle covers the whole job. macOS
+    # 27.3 no longer accepts bare command-line binaries in the Full Disk Access
+    # list. The grant is tied to the bundle's code hash, which changes with every
+    # compiler update, so install it once and never replace it. To change it,
+    # delete the installed copy, switch, and grant access again.
     system.activationScripts.preActivation.text = ''
-      if [ ! -e ${job.launcher} ]; then
-        echo "installing ${job.launcher}; grant it Full Disk Access (see README.md)" >&2
-        mkdir -p ${dirOf job.launcher}
-        install -m 0755 -o root -g wheel ${launcher} ${job.launcher}.new
-        mv ${job.launcher}.new ${job.launcher}
+      if [ ! -e ${job.app} ]; then
+        echo "installing ${job.app}; grant it Full Disk Access (see README.md)" >&2
+        mkdir -p ${dirOf job.app}
+        rm -rf ${job.app}.new
+        cp -R ${bundle} ${job.app}.new
+        chown -R root:wheel ${job.app}.new
+        chmod -R u=rwX,go=rX ${job.app}.new
+        mv ${job.app}.new ${job.app}
       fi
     '';
 
@@ -88,7 +116,7 @@ in
       export NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
       export NIX_DEPLOY_LOG=${job.log}
       export NIX_DEPLOY_REVISION=${job.revision}
-      export NIX_DEPLOY_LAUNCHER=${job.launcher}
+      export NIX_DEPLOY_LAUNCHER=${job.app}
       exec /bin/bash ${../../scripts/nix-deploy-run.sh} \
         ${lib.getExe pkgs.git} ${job.repo} ${job.branch} ${cfg.host}
     '';

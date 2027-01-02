@@ -9,5 +9,6 @@ rec {
   branch = "main";
   log = "/var/log/nix-deploy.log";
   revision = "/var/db/${label}.revision";
-  launcher = "/Library/PrivilegedHelperTools/${label}";
+  app = "/Library/PrivilegedHelperTools/${label}.app";
+  launcher = "${app}/Contents/MacOS/${label}";
 }

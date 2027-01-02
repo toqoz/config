@@ -60,8 +60,8 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
    bash hosts/builder01/scripts/tailscale.sh
    ```
 
-8. `bash scripts/open-nix-deploy-fda.sh` を実行し、開いた System Settings の Full Disk Access に
-   `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` を追加する。
+8. `bash scripts/open-nix-deploy-fda.sh` を実行し、Finder に表示された
+   `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy.app` を System Settings の Full Disk Access に追加する。
 9. remilisのcheckoutで、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
    organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
 
