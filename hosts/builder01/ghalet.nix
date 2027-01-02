@@ -26,7 +26,7 @@ in
   # Give the runner account a default toolchain so plain cargo/rustc work.
   # Repositories can still select their own via rust-toolchain.toml, which
   # rustup installs into the runner home on demand.
-  system.activationScripts.runnerRustup.text = ''
+  system.activationScripts.postActivation.text = lib.mkAfter ''
     if ! /usr/bin/sudo -u ${jobs} /usr/bin/env HOME=/Users/${jobs} \
       PATH=/usr/bin:/bin:/usr/sbin:/sbin \
       CARGO_HOME=/Users/${jobs}/.cargo RUSTUP_HOME=/Users/${jobs}/.rustup \
