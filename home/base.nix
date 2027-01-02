@@ -75,7 +75,7 @@
     fd
     git-wt
     hunk.packages.${pkgs.stdenv.hostPlatform.system}.default
-    # Generates .xcodeproj from a project spec; Xcode comes from darwin/apps.
+    # Generates .xcodeproj from a project spec; Xcode is installed manually.
     xcodegen
     openssh
     wget

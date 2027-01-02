@@ -16,10 +16,12 @@ and apps.
 
 On the target Apple Silicon Mac, install any missing prerequisites:
 
-1. Install Xcode Command Line Tools and wait for installation to finish.
+1. Install Xcode from the App Store (Apple ID sign-in required) and wait for installation to finish, then accept its license and download the iOS platform. A full Xcode install also provides the Command Line Tools, so `xcode-select --install` is not needed. Xcode is deliberately managed by hand; see [docs/decisions/010-manual-xcode-install.md](docs/decisions/010-manual-xcode-install.md).
 
    ```sh
-   xcode-select --install
+   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+   sudo xcodebuild -license accept
+   xcodebuild -downloadPlatform iOS
    ```
 
 2. Install [Homebrew](https://brew.sh/) into `/opt/homebrew`.
@@ -50,7 +52,6 @@ cd "$HOME/src/github.com/ToQoz/config"
 Back up existing Git, shell, Codex, and skill configuration before the first activation.
 Activation synchronizes skill directories and replaces Codex settings while preserving its `projects` table.
 **Homebrew activation uninstalls formulae and casks not selected by this host.**
-Sign in to the App Store on each Mac before activating: activation installs Xcode with `mas`, and the first download takes a while.
 
 Run the command for this Mac from the integrated `main` checkout, not a worktree:
 
@@ -60,16 +61,6 @@ Run the command for this Mac from the integrated `main` checkout, not a worktree
 | forge01 | `nix run .#build-forge01` | `nix run .#switch-forge01` |
 
 After the first activation, run `asdf install` to install the configured runtimes.
-
-The activation that first installs Xcode stops with `You have not agreed to the Xcode license`:
-Homebrew commands later in the same activation refuse to run until the license is accepted.
-Select Xcode, accept its license, download the iOS platform, then run the same `switch-<host>` command again:
-
-```sh
-sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-sudo xcodebuild -license accept
-xcodebuild -downloadPlatform iOS
-```
 
 On either host, open a new terminal after activation so new session variables such as `JAVA_HOME` and `ANDROID_NDK_HOME` take effect.
 Log into services separately on each Mac. Do not copy tokens, SSH private keys, or Keychain data.
@@ -168,7 +159,6 @@ Do this once, on forge01's screen (Screen Sharing works).
 Use `switch-<host>` for:
 
 - a change to the job's launchd settings or launcher in [darwin/deploy](darwin/deploy/default.nix)
-- an activation that needs a password, such as when an Xcode update is pending in the App Store
 - on remilis, a Karabiner-Elements or macSKK update. Their installers ask for a password, and a deploy has no terminal to ask in
 - on remilis, trying uncommitted changes before pushing. A deploy applies GitHub's `main` and leaves the checkout's uncommitted changes alone
 
@@ -336,9 +326,8 @@ Casks with `auto_updates true` use their app updater. Brew also upgrades them wh
 
 | Update path | Packages |
 | ----------- | -------- |
-| Brew on switch | Formulas `lima` (forge01 only), `mas`, `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
+| Brew on switch | Formulas `lima` (forge01 only), `ollama`, `portless`; casks `capcut`, `macskk`, `raspberry-pi-imager` (forge01 only) |
 | App self-update | `1password`, `aqua-voice`, `chatgpt`, `claude`, `figma`, `google-chrome`, `grok-bot`, `karabiner-elements`, `lark`, `linear`, `notion-calendar`, `paper-design`, `rex-app`, `zed` |
-| App Store | `Xcode` (`masApps`) |
 
 Cask policies checked on 2026-12-24. Definitions live in `darwin/apps/` and
 `darwin/ghalet/`.

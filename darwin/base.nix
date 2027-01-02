@@ -4,7 +4,6 @@
   ./apps/chrome.nix
   ./apps/ollama.nix
   ./apps/rex.nix
-  ./apps/xcode.nix
   ./homebrew.nix
   ./nix.nix
   ./softnet.nix
