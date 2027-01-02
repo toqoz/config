@@ -13,7 +13,7 @@ if [ ! -d "$REPO_ROOT/.git" ]; then
 fi
 
 cd "$REPO_ROOT"
-git fetch --quiet origin main
+git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
 
 if ! git diff --quiet || ! git diff --cached --quiet; then
   echo "update-inputs: working tree is dirty; refusing to run" >&2
