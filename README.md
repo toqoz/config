@@ -105,8 +105,9 @@ available on `aarch64-linux`.
 Do this once, on remilis.
 
 1. Run `git pull --ff-only` and `nix run .#switch-remilis`.
-2. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
-   Press Cmd+Shift+G and choose `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy`.
+2. Run `bash scripts/open-nix-deploy-fda.sh`. It opens System Settings > Privacy & Security >
+   Full Disk Access and reveals `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` in Finder;
+   add that file to the list.
    macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
 3. Check that `nix run .#deploy-remilis` asks for Touch ID or the password.
    Coding agents run as `toqoz`, so this prompt, not a passwordless rule, is what keeps them from starting the job.
@@ -127,8 +128,9 @@ Do this once, on forge01's screen (Screen Sharing works).
    ```
 
 2. Run `git pull --ff-only` and `nix run .#switch-forge01`.
-3. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
-   Press Cmd+Shift+G and choose `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy`.
+3. Run `bash scripts/open-nix-deploy-fda.sh`. It opens System Settings > Privacy & Security >
+   Full Disk Access and reveals `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` in Finder;
+   add that file to the list.
    macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
 4. In the Tailscale policy, allow SSH from your own devices to forge01 as `deploy`, but not from forge01.
 5. Check that each of these fails in a terminal on forge01. Coding agents run there as `agent` and can push to `main`,
@@ -145,8 +147,9 @@ Do this once, on builder01's screen (Screen Sharing works). Follow [hosts/builde
 first; its `accounts` step creates the `deploy` account.
 
 1. Run `git pull --ff-only` and `nix run .#switch-builder01` from `steward` while `controller` is logged in.
-2. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
-   Press Cmd+Shift+G and choose `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy`.
+2. Run `bash scripts/open-nix-deploy-fda.sh`. It opens System Settings > Privacy & Security >
+   Full Disk Access and reveals `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` in Finder;
+   add that file to the list.
    macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
 3. In the Tailscale policy, allow Tailscale SSH from your own devices to builder01 as `deploy`, but not from builder01. macOS Remote Login stays off.
 4. Check through Tailscale SSH that each of these fails on builder01 as `steward`. If one succeeds, the deploy account or passwordless kickstart is reachable without the intended authentication.
