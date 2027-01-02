@@ -1,0 +1,35 @@
+version: 1
+tailnet: @TAILNET@
+policy: policy.hujson
+settings:
+  aclsExternallyManagedOn: false
+  aclsExternalLink: ""
+  devicesApprovalOn: true
+  devicesAutoUpdatesOn: false
+  devicesKeyDurationDays: 180
+  usersApprovalOn: true
+  usersRoleAllowedToJoinExternalTailnets: admin
+  networkFlowLoggingOn: false
+  postureIdentityCollectionOn: false
+  httpsEnabled: true
+  routeSelection: active-passive-failover
+  adminConsoleSessionTimeoutMinutes: 0
+dns:
+  magicDNS: true
+  nameservers: []
+  searchPaths: []
+  splitDNS: {}
+contacts:
+  account: @ADMIN_EMAIL@
+  support: @ADMIN_EMAIL@
+  security: @ADMIN_EMAIL@
+services:
+  svc:clawpatrol:
+    comment: GitHub gateway on harbor01 (dashboard and join)
+    ports:
+      - tcp:443
+  svc:grafana:
+    comment: Grafana on harbor01 (quota dashboard)
+    ports:
+      - tcp:443
+      - tcp:3371

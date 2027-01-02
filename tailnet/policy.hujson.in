@@ -1,0 +1,538 @@
+{
+	// Define the tags which can be applied to devices and by which users.
+	"tagOwners": {
+		"tag:opt":     ["autogroup:admin"],
+		"tag:forge":   ["autogroup:admin", "tag:opt"],
+		"tag:harbor":  ["autogroup:admin", "tag:opt"],
+		"tag:grokbot": ["autogroup:admin", "tag:opt"],
+		"tag:muse":    ["autogroup:admin", "tag:opt"],
+		"tag:ras":     ["autogroup:admin", "tag:opt"],
+		"tag:remo":    ["autogroup:admin", "tag:opt"],
+		"tag:builder": ["autogroup:admin"],
+	},
+
+	// User-owned devices that the tests below refer to by name. Update an
+	// address here when the device re-registers and gets a new IP.
+	"hosts": {
+		"remilis": "100.102.16.43",
+		"xq-de44": "100.93.146.22",
+		"muse":    "100.118.205.112",
+	},
+
+	"grants": [
+		// Keep builder outside the general member grant.
+		{
+			"src": ["autogroup:member"],
+			"dst": [
+				"autogroup:member",
+				"tag:opt",
+				"tag:forge",
+				"tag:harbor",
+				"tag:grokbot",
+				"tag:muse",
+				"tag:ras",
+				"tag:remo",
+			],
+			"ip": ["*"],
+		},
+		// Builder has no outbound grants. Apply tag:builder on its own.
+		{
+			"src": ["autogroup:admin", "autogroup:owner"],
+			"dst": ["tag:builder"],
+			"ip":  ["tcp:22"],
+		},
+		// Claw Patrol, the GitHub gateway on harbor01. Its Service carries the
+		// dashboard and the join. A Service carries TCP only, so the gateway's
+		// WireGuard port is reached on the machine itself.
+		{
+			"src": ["@ADMIN_EMAIL@", "tag:forge"],
+			"dst": ["svc:clawpatrol"],
+			"ip":  ["tcp:443"],
+		},
+		// Grafana on harbor01. Its Service gives the quota dashboard a stable
+		// name and port; members and forge01 can reach it on 443 and 3371.
+		{
+			"src": ["autogroup:member", "tag:forge"],
+			"dst": ["svc:grafana"],
+			"ip":  ["tcp:443", "tcp:3371"],
+		},
+		{"src": ["tag:forge"], "dst": ["tag:harbor"], "ip": ["udp:51820"]},
+		// The quota OTel stack moves to harbor01; forge01 posts OTLP to it.
+		{"src": ["tag:forge"], "dst": ["tag:harbor"], "ip": ["tcp:43170", "tcp:43180"]},
+		// Grok Bot reaches T3 Code on 3773 and Rex over Tailscale SSH on 22. The
+		// ssh section limits the login to agent.
+		{"src": ["tag:grokbot"], "dst": ["tag:forge"], "ip": ["tcp:22", "tcp:3773"]},
+		// Grok Bot also reaches published/vgw on ras01 (handoff files).
+		{
+			"src": ["tag:grokbot"],
+			"dst": ["tag:ras"],
+			"ip":  ["tcp:7070", "tcp:8888"],
+		},
+		{
+			"src": ["tag:forge"],
+			"dst": ["tag:ras"],
+			"ip":  ["tcp:7070", "tcp:8888"],
+		},
+		// Muse reaches only the published/vgw services on ras01.
+		{
+			"src": ["tag:muse"],
+			"dst": ["tag:ras"],
+			"ip":  ["tcp:7070", "tcp:8888"],
+		},
+	],
+
+	"autoApprovers": {
+		"services": {
+			"svc:clawpatrol": ["tag:harbor"],
+			"svc:grafana":    ["tag:harbor"],
+		},
+	},
+
+	// Define users and devices that can use Tailscale SSH.
+	"ssh": [
+		{
+			"action": "check",
+			"src":    ["autogroup:admin", "autogroup:owner"],
+			"dst":    ["tag:builder"],
+			"users":  ["controller"],
+		},
+		{
+			"action": "check",
+			"src":    ["autogroup:admin", "autogroup:owner"],
+			"dst":    ["tag:ras", "tag:harbor"],
+			"users":  ["nixos"],
+		},
+		{
+			"action": "check",
+			"src":    ["autogroup:admin", "autogroup:owner"],
+			"dst":    ["tag:forge", "tag:harbor"],
+			"users":  ["agent"],
+		},
+		{
+			// Tailscale SSH cannot address a single user-owned device, so this
+			// rule covers every device t@ is signed in to, remilis included.
+			"action": "accept",
+			"src":    ["@ADMIN_EMAIL@"],
+			"dst":    ["tag:forge", "tag:harbor", "tag:builder"],
+			"users":  ["deploy"],
+		},
+		{
+			// Grok Bot reaches Rex on forge01 as the GUI session user.
+			"action": "accept",
+			"src":    ["tag:grokbot"],
+			"dst":    ["tag:forge"],
+			"users":  ["agent"],
+		},
+		{
+			"action": "check",
+			"src":    ["autogroup:admin", "autogroup:owner"],
+			"dst":    ["tag:remo"],
+			"users":  ["root"],
+		},
+		{
+			"action": "check",
+			"src":    ["autogroup:member"],
+			"dst":    ["tag:opt"],
+			"users":  ["autogroup:nonroot"],
+		},
+	],
+	"nodeAttrs": [
+		{
+			// Funnel policy, which lets tailnet members control Funnel
+			// for their own devices.
+			// Learn more at https://tailscale.com/kb/1223/tailscale-funnel/
+			"target": ["autogroup:member"],
+			"attr":   ["funnel"],
+		},
+	],
+
+	"sshTests": [
+		{
+			"src":    "@ADMIN_EMAIL@",
+			"dst":    ["tag:builder"],
+			"check":  ["controller"],
+			"accept": ["deploy"],
+			"deny":   ["root"],
+		},
+		{
+			"src":  "tag:forge",
+			"dst":  ["tag:builder"],
+			"deny": ["controller", "deploy", "root"],
+		},
+		{
+			"src":  "@AGENT_EMAIL@",
+			"dst":  ["tag:builder"],
+			"deny": ["controller", "deploy", "root"],
+		},
+		{
+			"src":   "@ADMIN_EMAIL@",
+			"dst":   ["tag:ras", "tag:harbor"],
+			"check": ["nixos"],
+			"deny":  ["root"],
+		},
+		{
+			"src":  "@AGENT_EMAIL@",
+			"dst":  ["tag:ras", "tag:harbor"],
+			"deny": ["nixos", "root"],
+		},
+		{
+			"src":  "tag:forge",
+			"dst":  ["tag:ras", "tag:harbor"],
+			"deny": ["nixos", "root"],
+		},
+		{
+			"src":  "tag:grokbot",
+			"dst":  ["tag:ras", "tag:harbor"],
+			"deny": ["nixos", "root"],
+		},
+		{
+			"src":    "@ADMIN_EMAIL@",
+			"dst":    ["tag:forge", "tag:harbor"],
+			"check":  ["agent"],
+			"accept": ["deploy"],
+			"deny":   ["root"],
+		},
+		{
+			"src":  "@AGENT_EMAIL@",
+			"dst":  ["tag:forge", "tag:harbor"],
+			"deny": ["agent", "deploy", "root"],
+		},
+		{
+			"src":    "tag:grokbot",
+			"dst":    ["tag:forge"],
+			"accept": ["agent"],
+			"deny":   ["deploy", "root"],
+		},
+		{
+			"src":  "tag:grokbot",
+			"dst":  ["tag:harbor"],
+			"deny": ["agent", "deploy", "root"],
+		},
+		{
+			"src":  "tag:ras",
+			"dst":  ["tag:forge", "tag:harbor"],
+			"deny": ["agent", "deploy", "root"],
+		},
+		{
+			"src":  "tag:ras",
+			"dst":  ["tag:harbor"],
+			"deny": ["nixos"],
+		},
+		{
+			"src":  "tag:forge",
+			"dst":  ["tag:harbor"],
+			"deny": ["agent", "deploy", "root"],
+		},
+		{
+			"src":  "tag:harbor",
+			"dst":  ["tag:forge"],
+			"deny": ["agent", "deploy", "root"],
+		},
+		{
+			"src":  "tag:harbor",
+			"dst":  ["tag:ras"],
+			"deny": ["nixos", "root"],
+		},
+		{
+			"src":  "tag:harbor",
+			"dst":  ["tag:remo"],
+			"deny": ["root"],
+		},
+		{
+			"src":   "@ADMIN_EMAIL@",
+			"dst":   ["tag:remo"],
+			"check": ["root"],
+		},
+		{
+			"src":  "@AGENT_EMAIL@",
+			"dst":  ["tag:remo"],
+			"deny": ["root"],
+		},
+		{
+			"src":  "tag:forge",
+			"dst":  ["tag:remo"],
+			"deny": ["root"],
+		},
+		{
+			"src":  "tag:grokbot",
+			"dst":  ["tag:remo"],
+			"deny": ["root"],
+		},
+		{
+			"src":  "tag:ras",
+			"dst":  ["tag:remo"],
+			"deny": ["root"],
+		},
+		{
+			"src":  "tag:muse",
+			"dst":  ["tag:ras"],
+			"deny": ["nixos", "root"],
+		},
+		{
+			"src":  "tag:muse",
+			"dst":  ["tag:forge"],
+			"deny": ["agent", "deploy", "root"],
+		},
+		{
+			"src":  "tag:muse",
+			"dst":  ["tag:remo"],
+			"deny": ["root"],
+		},
+	],
+
+	"tests": [
+		{
+			"src":    "@ADMIN_EMAIL@",
+			"proto":  "tcp",
+			"accept": ["tag:builder:22"],
+			"deny":   ["tag:builder:443"],
+		},
+		{
+			"src":   "@AGENT_EMAIL@",
+			"proto": "tcp",
+			"deny":  ["tag:builder:22", "tag:builder:443"],
+		},
+		{
+			"src":   "tag:builder",
+			"proto": "tcp",
+			"deny": [
+				"tag:builder:22",
+				"tag:forge:22",
+				"tag:harbor:22",
+				"tag:grokbot:22",
+				"tag:muse:22",
+				"tag:opt:22",
+				"tag:ras:22",
+				"tag:remo:22",
+				"remilis:22",
+				"xq-de44:22",
+				"svc:clawpatrol:443",
+				"svc:grafana:443",
+				"svc:grafana:3371",
+			],
+		},
+		{
+			"src":   "tag:builder",
+			"proto": "udp",
+			"deny":  ["tag:harbor:51820"],
+		},
+		{
+			"src":   "tag:builder",
+			"proto": "icmp",
+			"deny":  ["tag:forge:0", "remilis:0"],
+		},
+		{
+			"src":    "tag:grokbot",
+			"proto":  "tcp",
+			"accept": ["tag:forge:22", "tag:forge:3773", "tag:ras:7070", "tag:ras:8888"],
+			"deny": [
+				"tag:forge:0",
+				"tag:forge:21",
+				"tag:forge:23",
+				"tag:forge:80",
+				"tag:forge:443",
+				"tag:forge:3772",
+				"tag:forge:3774",
+				"tag:forge:65535",
+				"tag:grokbot:3773",
+				"tag:harbor:22",
+				"tag:harbor:3773",
+				"svc:clawpatrol:443",
+				"svc:grafana:443",
+				"svc:grafana:3371",
+				"tag:ras:22",
+				"tag:ras:3773",
+				"tag:ras:7069",
+				"tag:ras:7071",
+				"tag:ras:8887",
+				"tag:ras:8889",
+				"tag:remo:22",
+				"remilis:3773",
+				"xq-de44:3773",
+				"muse:3773",
+			],
+		},
+		{
+			"src":   "tag:grokbot",
+			"proto": "udp",
+			"deny": [
+				"tag:forge:3773",
+				"tag:harbor:51820",
+				"tag:ras:22",
+				"tag:ras:7070",
+				"tag:ras:8888",
+				"tag:remo:22",
+				"remilis:3773",
+				"xq-de44:3773",
+				"muse:3773",
+			],
+		},
+		{
+			"src":    "tag:forge",
+			"proto":  "tcp",
+			"accept": [
+				"tag:ras:7070",
+				"tag:ras:8888",
+				"svc:clawpatrol:443",
+				"svc:grafana:443",
+				"svc:grafana:3371",
+				"tag:harbor:43170",
+				"tag:harbor:43180",
+			],
+			"deny": [
+				"tag:builder:22",
+				"tag:builder:443",
+				"tag:grokbot:22",
+				"tag:grokbot:3773",
+				"tag:harbor:22",
+				"tag:harbor:443",
+				"tag:harbor:8080",
+				"tag:ras:22",
+				"tag:ras:3773",
+				"tag:ras:7069",
+				"tag:ras:7071",
+				"tag:ras:8887",
+				"tag:ras:8889",
+				"tag:remo:22",
+				"remilis:22",
+				"remilis:3773",
+				"xq-de44:22",
+				"xq-de44:3773",
+				"muse:22",
+				"muse:3773",
+			],
+		},
+		{
+			"src":    "tag:forge",
+			"proto":  "udp",
+			"accept": ["tag:harbor:51820"],
+			"deny": [
+				"tag:grokbot:3773",
+				"tag:harbor:51819",
+				"tag:harbor:51821",
+				"tag:ras:22",
+				"tag:ras:7070",
+				"tag:ras:8888",
+				"tag:remo:22",
+				"remilis:3773",
+				"xq-de44:3773",
+				"muse:3773",
+			],
+		},
+		{
+			"src":    "tag:grokbot",
+			"proto":  "icmp",
+			"accept": ["tag:forge:0", "tag:ras:0"],
+			"deny": [
+				"tag:remo:0",
+				"remilis:0",
+				"xq-de44:0",
+				"muse:0",
+			],
+		},
+		{
+			"src":    "tag:forge",
+			"proto":  "icmp",
+			"accept": ["tag:ras:0"],
+			"deny": [
+				"tag:grokbot:0",
+				"tag:remo:0",
+				"remilis:0",
+				"xq-de44:0",
+				"muse:0",
+			],
+		},
+		{
+			"src":   "tag:harbor",
+			"proto": "tcp",
+			"deny": [
+				"tag:forge:22",
+				"tag:grokbot:22",
+				"tag:ras:22",
+				"tag:remo:22",
+				"remilis:22",
+				"xq-de44:22",
+				"muse:22",
+			],
+		},
+		{
+			"src":    "remilis",
+			"proto":  "tcp",
+			"accept": [
+				"svc:clawpatrol:443",
+				"svc:grafana:443",
+				"svc:grafana:3371",
+				"tag:forge:22",
+				"tag:grokbot:3773",
+				"tag:harbor:22",
+				"tag:ras:22",
+				"tag:remo:22",
+				"xq-de44:3773",
+			],
+		},
+		{
+			"src":    "remilis",
+			"proto":  "udp",
+			"accept": ["tag:harbor:51820"],
+		},
+		{
+			"src":    "xq-de44",
+			"proto":  "tcp",
+			"accept": [
+				"svc:grafana:443",
+				"svc:grafana:3371",
+				"tag:forge:22",
+				"tag:grokbot:3773",
+				"tag:harbor:22",
+				"tag:ras:22",
+				"tag:remo:22",
+				"remilis:3773",
+			],
+		},
+		{
+			// Named by tag, not by the muse host: a test by host fails until
+			// the device has the tag, and the tag needs this policy first.
+			"src":    "tag:muse",
+			"proto":  "tcp",
+			"accept": ["tag:ras:7070", "tag:ras:8888"],
+			"deny": [
+				"tag:forge:22",
+				"tag:forge:3773",
+				"tag:grokbot:3773",
+				"tag:harbor:22",
+				"svc:grafana:443",
+				"svc:grafana:3371",
+				"tag:ras:22",
+				"tag:ras:3773",
+				"tag:ras:7069",
+				"tag:ras:7071",
+				"tag:ras:8887",
+				"tag:ras:8889",
+				"tag:remo:22",
+				"remilis:22",
+				"remilis:3773",
+				"xq-de44:22",
+				"xq-de44:3773",
+			],
+		},
+		{
+			"src":   "tag:muse",
+			"proto": "udp",
+			"deny": [
+				"tag:ras:7070",
+				"tag:ras:8888",
+				"tag:forge:3773",
+				"remilis:3773",
+			],
+		},
+		{
+			"src":    "tag:muse",
+			"proto":  "icmp",
+			"accept": ["tag:ras:0"],
+			"deny": [
+				"tag:forge:0",
+				"remilis:0",
+			],
+		},
+	],
+}

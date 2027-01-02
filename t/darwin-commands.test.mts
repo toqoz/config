@@ -35,7 +35,7 @@ test('Darwin apps require a host and forward the selected host and arguments', (
   assert.ok(apps && typeof apps === 'object');
   const names = ['build-builder01', 'build-forge01', 'build-remilis', 'switch-builder01', 'switch-forge01', 'switch-remilis'];
   assert.deepEqual(Object.keys(scripts).sort(), names);
-  assert.deepEqual(Object.keys(apps).sort(), [...names, 'build-ras01', 'deploy-forge01', 'deploy-remilis', 'deploy-builder01', 'gc'].sort());
+  assert.deepEqual(Object.keys(apps).sort(), [...names, 'build-ras01', 'deploy-forge01', 'deploy-remilis', 'deploy-builder01', 'gc', 'tailnet-validate', 'tailnet-plan', 'tailnet-apply'].sort());
 
   for (const [name, script] of Object.entries(scripts)) {
     assert.equal(typeof script, 'string');

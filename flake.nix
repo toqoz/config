@@ -121,6 +121,18 @@
       # Start the on-demand switch job of this Mac, which runs it under launchd
       # as root. The kickstart itself needs sudo, so it asks the account for
       # Touch ID or its password.
+      mkTailnetApp = command:
+        let
+          taildef = pkgs.callPackage ./packages/taildef.nix { };
+        in
+        pkgs.writeShellApplication {
+          name = "tailnet-${command}";
+          runtimeInputs = [ pkgs.git pkgs.sops pkgs.python3 taildef ];
+          text = ''
+            exec bash ${./scripts/tailnet.sh} ${command} "$@"
+          '';
+        };
+
       mkLocalDeployCommand = host:
         let
           job = import ./darwin/deploy/job.nix;
@@ -310,6 +322,18 @@
         gc = {
           type = "app";
           program = "${gcCommand}/bin/nix-gc";
+        };
+        tailnet-validate = {
+          type = "app";
+          program = "${mkTailnetApp "validate"}/bin/tailnet-validate";
+        };
+        tailnet-plan = {
+          type = "app";
+          program = "${mkTailnetApp "plan"}/bin/tailnet-plan";
+        };
+        tailnet-apply = {
+          type = "app";
+          program = "${mkTailnetApp "apply"}/bin/tailnet-apply";
         };
       };
 
