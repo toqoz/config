@@ -365,6 +365,10 @@
                 forge01 = self.darwinConfigurations.forge01.config.home-manager.users.agent;
               };
             };
+            harbor01-otel-lgtm = import ./checks/harbor01-otel-lgtm.nix {
+              inherit pkgs lib;
+              harbor01 = self.nixosConfigurations.harbor01.config;
+            };
             ras01-git-identities = import ./checks/ras01-git-identities.nix {
               inherit pkgs lib;
               ras01 = self.nixosConfigurations.ras01.config;

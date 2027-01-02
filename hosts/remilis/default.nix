@@ -78,7 +78,7 @@
       memory = 12;
     };
 
-    # Quota metrics are pushed to the otel-lgtm stack on forge01.
+    # Quota metrics are pushed to the otel-lgtm stack on harbor01.
     my.quotaDashboard = {
       enable = true;
       host = "remilis";

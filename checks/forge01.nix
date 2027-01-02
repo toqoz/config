@@ -363,33 +363,15 @@ assert lib.assertMsg (
   in
   forgeHome.my.quotaDashboard.enable
   && forgeHome.my.quotaDashboard.host == "forge01"
-  && forgeHome.my.quotaDashboard.endpoint == "http://127.0.0.1:43180/v1/metrics"
-  && forgeHome.my.quotaDashboard.stack.enable
-  && forgeHome.my.quotaDashboard.stack.grafanaPort == 3370
-  && forgeHome.my.quotaDashboard.stack.otlpHttpPort == 43180
-  && forgeHome.my.quotaDashboard.stack.otlpGrpcPort == 43170
-  && forgeHome.my.quotaDashboard.stack.image != "latest"
-  && !(lib.hasSuffix ":latest" forgeHome.my.quotaDashboard.stack.image)
+  && forgeHome.my.quotaDashboard.endpoint == "http://harbor01:43180/v1/metrics"
   && remilisHome.my.quotaDashboard.enable
   && remilisHome.my.quotaDashboard.host == "remilis"
-  && remilisHome.my.quotaDashboard.endpoint == "http://forge01:43180/v1/metrics"
-  && !remilisHome.my.quotaDashboard.stack.enable
-  && !(remilisHome.launchd.agents ? quota-otel-lgtm)
+  && remilisHome.my.quotaDashboard.endpoint == "http://harbor01:43180/v1/metrics"
   && lib.all (home: (collector home).enable && (collector home).domain == "gui" && (collector home).config.KeepAlive)
     [ forgeHome remilisHome ]
-  && forgeHome.launchd.agents.quota-otel-lgtm.enable
-  && forgeHome.launchd.agents.quota-otel-lgtm.domain == "gui"
-  && forgeHome.launchd.agents.quota-serve.enable
-  && forgeHome.launchd.agents.quota-serve.domain == "user"
-  && forgeHome.launchd.agents.quota-api.enable
-  && forgeHome.launchd.agents.quota-api.domain == "user"
-  && !(remilisHome.launchd.agents ? quota-serve)
-  && !(remilisHome.launchd.agents ? quota-api)
-  && lib.hasInfix "127.0.0.1:9090:9090" forgeHome.my.quotaDashboard.stack.composeText
-  && lib.hasInfix "127.0.0.1:3370:3000" forgeHome.my.quotaDashboard.stack.composeText
-  && lib.hasInfix "0.0.0.0:43180:4318" forgeHome.my.quotaDashboard.stack.composeText
-  && lib.hasInfix "GF_SERVER_ROOT_URL=https://forge01.tail99f21.ts.net:3370/" forgeHome.my.quotaDashboard.stack.composeText
-) "both hosts must collect quotas as a persistent gui-domain service, and only forge01 may host the aggregation stack and publish Grafana over tailnet HTTPS";
+  && lib.all (home: !(home.launchd.agents ? quota-otel-lgtm) && !(home.launchd.agents ? quota-serve) && !(home.launchd.agents ? quota-api))
+    [ forgeHome remilisHome ]
+) "both hosts must collect quotas as a persistent gui-domain service and post to harbor01; the stack and API must not run on the Macs";
 assert lib.assertMsg (
   lib.all (config:
     (deployDaemon config).ProgramArguments == [ deployJob.launcher ]

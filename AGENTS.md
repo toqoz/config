@@ -35,6 +35,8 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | Agent skills | `home/agents/skills/<skill-name>/SKILL.md` |
 | One-time machine setup scripts | `scripts/setup/` |
 | ras01 object storage buckets, IAM users, policies | `hosts/ras01/object-storage.nix` (module: `nixos/object-storage/`) |
+| otel-lgtm stack and quota API on harbor01 | `nixos/otel-lgtm/`, enabled in `hosts/harbor01/otel-lgtm/` |
+| quota collectors on remilis and forge01 | `home/quota-dashboard/` |
 | harbor01 GitHub gateway policy (accounts, rules) | `hosts/harbor01/clawpatrol/gateway.hcl`, with a case in `checks/harbor01-clawpatrol.nix` (module: `nixos/clawpatrol/`) |
 | gh and git wrappers that use the gateway (remilis, forge01) | `home/github-gateway/` |
 | forge01 on-demand deploy job (launchd, `deploy` account, Full Disk Access launcher) | `darwin/deploy/` (scripts: `scripts/nix-deploy-run.sh`, `scripts/deploy-darwin.sh`) |

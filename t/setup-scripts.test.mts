@@ -139,3 +139,22 @@ test('nix installs with flakes only when nix is missing', () => {
     assert.match(existing.stdout, /already installed/);
   });
 });
+
+test('otel-lgtm migration stops both containers, copies through staging, and fixes ownership', () => {
+  withDir((dir) => {
+    stub(dir, 'ssh', 'echo "ssh $*" >>"$STUB_DIR/calls"');
+    stub(dir, 'rsync', 'echo "rsync $*" >>"$STUB_DIR/calls"');
+
+    const result = run('migrate-otel-lgtm.sh', dir);
+    assert.equal(result.status, 0, result.stderr);
+    const log = calls(dir);
+    assert.match(log, /ssh agent@forge01 DOCKER_HOST=.* docker rm -f quota-otel-lgtm/);
+    assert.match(log, /ssh -t nixos@harbor01 sudo systemctl stop podman-otel-lgtm\.service/);
+    assert.match(log, /rsync -a --delete agent@forge01:\/Users\/agent\/\.local\/share\/quota-dashboard\/data\//);
+    assert.match(log, /ssh nixos@harbor01 rm -rf \/tmp\/otel-lgtm-migration/);
+    assert.match(log, /rsync -a --delete .* nixos@harbor01:\/tmp\/otel-lgtm-migration\//);
+    assert.match(log, /sudo install -d -m 0700 -o root -g root \/var\/lib\/otel-lgtm\/data/);
+    assert.match(log, /sudo chown -R root:root \/var\/lib\/otel-lgtm\/data/);
+    assert.match(log, /sudo systemctl start podman-otel-lgtm\.service/);
+  });
+});

@@ -43,18 +43,10 @@
 
     my.t3code.enable = true;
 
-    # This host also runs the aggregation stack; the collector posts to it
-    # over loopback so collection keeps working without the tailnet.
+    # Quota metrics are pushed to the OTel-LGTM stack on harbor01.
     my.quotaDashboard = {
       enable = true;
       host = "forge01";
-      stack.enable = true;
-      # Tailscale Serve terminates HTTPS for the loopback Grafana; root_url
-      # keeps Grafana-generated links on the tailnet URL.
-      stack.rootUrl = "https://forge01.tail99f21.ts.net:3370/";
-      # Read-only JSON snapshot for scripts and agents:
-      # https://forge01.tail99f21.ts.net:3371/quota
-      api.enable = true;
     };
   };
 }

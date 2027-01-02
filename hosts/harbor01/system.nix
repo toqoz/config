@@ -7,6 +7,7 @@
     disko.nixosModules.disko
     ./clawpatrol
     ./disk.nix
+    ./otel-lgtm
     ./secure-boot.nix
     ../../nixos/base.nix
   ];

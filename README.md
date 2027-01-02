@@ -11,7 +11,7 @@ and apps.
 | forge01 | aarch64-darwin | agent | Development subset |
 | builder01 | aarch64-darwin | steward | GitHub Actions runner for a private repository |
 | ras01 | aarch64-linux | nixos | Raspberry Pi 3B running object storage |
-| harbor01 | x86_64-linux | nixos | GMKtec G3S with an encrypted disk, running the GitHub gateway |
+| harbor01 | x86_64-linux | nixos | GMKtec G3S with an encrypted disk, running the GitHub gateway and OTel-LGTM stack |
 
 ## Set up
 

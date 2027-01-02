@@ -1,31 +1,31 @@
 # quota-dashboard
 
 One Grafana screen for the usage limits of the AI coding subscriptions this
-machine can see, plus a single OTel stack (`grafana/otel-lgtm`) that also
-receives Claude Code and Codex telemetry.
+machine can see, plus a single OTel stack (`grafana/otel-lgtm`) on harbor01 that
+also receives Claude Code and Codex telemetry.
 
-| Host | Collects | Hosts the stack |
+| Host | Collects | Runs |
 | --- | --- | --- |
-| forge01 | yes (posts to `127.0.0.1:4318`) | yes |
-| remilis | yes (posts to `forge01:4318`) | no |
+| forge01 | yes (posts to `harbor01:43180`) | collector |
+| remilis | yes (posts to `harbor01:43180`) | collector |
+| harbor01 | no | otel-lgtm stack and quota API |
 
-Grafana: `https://forge01.<tailnet>.ts.net:3370/` from the tailnet, or
-`http://localhost:3370` on forge01 itself. Grafana binds loopback only and the
-`quota-grafana-serve` agent publishes it with
-`tailscale serve --https=3370`, which uses the tailnet certificate (the tailnet
-must have HTTPS enabled). Keep the port in the URL: the tailnet root is shared
-with other services instead of being claimed for this one.
-`stack.rootUrl` is set to the same URL so Grafana-generated links stay on
-HTTPS.
-OTLP is on 43180 (HTTP) and 43170 (gRPC); the non-standard host ports keep the
-stack clear of other local OTel collectors. Dashboard login is disabled on purpose: the image default
+Grafana: `https://grafana.<tailnet>.ts.net/` from the tailnet, or
+`http://localhost:3370` on harbor01 itself. Grafana binds loopback only and
+harbor01 publishes it through the Tailscale Service `svc:grafana` on TCP 443
+with `tls-terminated-tcp://127.0.0.1:3370`; tailscaled terminates TLS with the
+tailnet certificate (the tailnet must define `svc:grafana` and allow harbor01
+to serve it, in the tailnet policy repository). `services.otelLgtm.rootUrl` is
+set to the same URL so Grafana-generated links stay on HTTPS.
+OTLP is on harbor01 at 43180 (HTTP) and 43170 (gRPC); the non-standard host
+ports keep the stack clear of other local OTel collectors. Dashboard login is disabled on purpose: the image default
 is `admin`/`admin`, which would allow dashboard edits from the local network.
 Anonymous access is Viewer only, and dashboards come from this repository via
-provisioning. Grafana itself is loopback only, so the HTTPS endpoint is the only way in from
-another host. Anonymous Viewer is bigger than it sounds: it can run arbitrary
-read queries against every datasource behind Grafana (Prometheus, Loki, Tempo,
-Pyroscope), and the OTLP ports 43170/43180 accept writes from the local network.
-Treat the whole host as tailnet-only.
+provisioning. Grafana and Prometheus are loopback only, so the HTTPS endpoints
+are the only way in from another host. Anonymous Viewer is bigger than it
+sounds: it can run arbitrary read queries against every datasource behind
+Grafana (Prometheus, Loki, Tempo, Pyroscope), and the OTLP ports 43170/43180
+accept writes from the local network. Treat harbor01 as tailnet-only.
 
 ## Data sources
 
@@ -78,7 +78,7 @@ provider resets early keeps its old value until the tool runs again.
 `quota-api` answers a single JSON snapshot for scripts and agents:
 
 ```sh
-curl -s https://forge01.<tailnet>.ts.net:3371/quota | jq .
+curl -s https://harbor01.<tailnet>.ts.net:3371/quota | jq .
 ```
 
 ```json
@@ -98,8 +98,8 @@ curl -s https://forge01.<tailnet>.ts.net:3371/quota | jq .
 
 It reuses the dashboard's rules (newest observation across hosts, kept until
 the window resets, `elapsed_percent` from the window length). Prometheus is
-published on `127.0.0.1:9090` for it, and the API is loopback-only plus
-`tailscale serve --https=3371`.
+published on harbor01's `127.0.0.1:9090` for it, and the API is loopback-only
+plus `tailscale serve --https=3371`.
 
 ## Dashboard panels
 
@@ -153,28 +153,55 @@ hour is sparse.
 
 ## Operating
 
-- The collector runs from launchd (`quota-collector`) in the `gui` domain so it
-  can read the login Keychain, and loops every 60 s.
-- The stack agent (`quota-otel-lgtm`, forge01 only) waits for Colima's Docker
-  socket, then runs `docker compose up -d`. `restart: unless-stopped` brings the
-  container back after a Colima restart.
-- Data lives in `~/.local/share/quota-dashboard/data` (mounted at `/data`) with
+- The collector runs from launchd (`quota-collector`) in the `gui` domain on
+  remilis and forge01 so it can read the login Keychain, and loops every 60 s.
+  It posts to `http://harbor01:43180/v1/metrics`.
+- The stack runs as `podman-otel-lgtm.service` on harbor01, declared in
+  `nixos/otel-lgtm` and enabled by `hosts/harbor01/otel-lgtm`. The service pulls
+  the pinned image and mounts the data directory, dashboard folder, and
+  provisioning file into the container.
+- Data lives in `/var/lib/otel-lgtm/data` on harbor01 (mounted at `/data`) with
   90-day Prometheus retention. Removing that directory deletes history.
-- The image tag is pinned in `my.quotaDashboard.stack.image`; bump it
-  deliberately.
+- The image tag is pinned in `services.otelLgtm.image`; bump it deliberately.
+- The quota API runs as `quota-api.service` on harbor01 and is republished by
+  `tailscale-serve-quota-api.service` on host HTTPS port 3371. The unit is
+  `PartOf` `tailscale-serve.service`, because `serve set-config --all` replaces
+  the host's other Serve entries.
 - Dashboards are provisioned from `dashboards/dashboard.json` (
   `provider.yaml` registers the folder). UI edits are not persisted.
+
+### Migrating from forge01
+
+Run this on remilis after applying the configuration that removes the stack
+from forge01 and adds it to harbor01. The script stops both containers, copies
+`~/.local/share/quota-dashboard/data` from forge01 to
+`/var/lib/otel-lgtm/data` on harbor01, fixes root ownership for the rootful
+Podman container, and starts harbor01's service.
+
+```sh
+bash scripts/setup/migrate-otel-lgtm.sh
+```
+
+The old directory on forge01 is left in place; remove it after checking that
+Grafana and the API show the migrated history. Remove the old Serve entries
+there too if they remain:
+
+```sh
+tailscale serve --https=3370 off
+tailscale serve --https=3371 off
+```
 
 ### Manual check
 
 ```sh
 # Collect once and print nothing on success (non-zero if the POST fails)
-QUOTA_ENDPOINT=http://forge01:43180/v1/metrics QUOTA_HOST=remilis \
+QUOTA_ENDPOINT=http://harbor01:43180/v1/metrics QUOTA_HOST=remilis \
   python3 home/quota-dashboard/collector.py --once
 
-# Inspect what arrived (run on forge01)
+# Inspect what arrived (run on harbor01)
 curl -s --get http://localhost:3370/api/datasources/uid/prometheus/resources/api/v1/query \
   --data-urlencode 'query=max by (service, window) (quota_used_percent)'
+curl -s http://127.0.0.1:3371/quota | jq .
 ```
 
 ## Known gaps
