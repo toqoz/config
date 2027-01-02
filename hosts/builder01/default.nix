@@ -1,4 +1,4 @@
-# Mac that only runs GitHub Actions jobs. It skips darwin/base.nix: no GUI apps,
+# Mac that only runs GitHub Actions runners. It skips darwin/base.nix: no GUI apps,
 # Homebrew packages, coding agents, or secrets belong here.
 {
   username = "steward";

@@ -1,0 +1,102 @@
+import { strict as assert } from 'node:assert';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+
+const script = fileURLToPath(new URL('../scripts/setup/builder01.sh', import.meta.url));
+
+function withDir(fn: (dir: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(), 'builder01-setup-'));
+  try {
+    fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function stub(dir: string, name: string, body: string) {
+  const path = join(dir, name);
+  writeFileSync(path, `#!/bin/bash\n${body}\n`);
+  chmodSync(path, 0o755);
+}
+
+function run(dir: string, args: string[], env: Record<string, string> = {}) {
+  return spawnSync('bash', [script, ...args], {
+    encoding: 'utf8',
+    env: {
+      PATH: `${dir}:/usr/bin:/bin`,
+      STUB_DIR: dir,
+      ...env,
+    },
+  });
+}
+
+function calls(dir: string): string {
+  return readFileSync(join(dir, 'calls'), 'utf8');
+}
+
+test('accounts creates missing accounts, hides runner/deploy, and grants controller a token', () => {
+  withDir((dir) => {
+    stub(dir, 'sudo', 'echo "sudo $*" >>"$STUB_DIR/calls"\nexec "$@"');
+    stub(dir, 'id', 'echo "id $*" >>"$STUB_DIR/calls"\nexit 1');
+    stub(dir, 'sysadminctl', 'echo "sysadminctl $*" >>"$STUB_DIR/calls"');
+    stub(dir, 'dscl', 'echo "dscl $*" >>"$STUB_DIR/calls"\ncase "$*" in *" -read "*) exit 1 ;; esac');
+    stub(dir, 'fdesetup', 'echo "fdesetup $*" >>"$STUB_DIR/calls"');
+
+    const result = run(dir, ['accounts']);
+    assert.equal(result.status, 0, result.stderr);
+    const log = calls(dir);
+    assert.match(log, /sudo sysadminctl -addUser controller -fullName ghalet -password - -adminUser steward -adminPassword -/);
+    assert.match(log, /sudo sysadminctl -addUser runner -fullName GitHub Actions runner -password -/);
+    assert.match(log, /sudo sysadminctl -addUser deploy -fullName Nix deploy -home \/var\/empty -shell \/bin\/sh -password -/);
+    assert.match(log, /sudo dscl \. -create \/Users\/runner IsHidden 1/);
+    assert.match(log, /sudo dscl \. -create \/Users\/deploy IsHidden 1/);
+    assert.match(log, /sudo sysadminctl -secureTokenOn controller -password - -adminUser steward -adminPassword -/);
+  });
+});
+
+test('accounts leaves existing accounts and an existing secure token alone', () => {
+  withDir((dir) => {
+    stub(dir, 'sudo', 'echo "sudo $*" >>"$STUB_DIR/calls"\nexec "$@"');
+    stub(dir, 'id', 'exit 0');
+    stub(dir, 'sysadminctl', 'echo "sysadminctl $*" >>"$STUB_DIR/calls"');
+    stub(dir, 'dscl', 'exit 0');
+    stub(dir, 'fdesetup', 'echo "controller,1234-5678"');
+
+    const result = run(dir, ['accounts']);
+    assert.equal(result.status, 0, result.stderr);
+    const log = calls(dir);
+    assert.doesNotMatch(log, /-addUser/);
+    assert.doesNotMatch(log, /-create/);
+    assert.doesNotMatch(log, /secureTokenOn/);
+  });
+});
+
+test('tailscale joins with the builder tag', () => {
+  withDir((dir) => {
+    stub(dir, 'sudo', 'echo "sudo $*" >>"$STUB_DIR/calls"\nexec "$@"');
+    stub(dir, 'tailscale', 'echo "tailscale $*" >>"$STUB_DIR/calls"');
+
+    const result = run(dir, ['tailscale']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(calls(dir), /tailscale up --ssh --operator=steward --advertise-tags=tag:builder/);
+  });
+});
+
+test('verify passes when every check is denied and fails when one succeeds', () => {
+  withDir((dir) => {
+    stub(dir, 'sudo', 'echo "sudo $*" >>"$STUB_DIR/calls"\nexit 1');
+    const denied = run(dir, ['verify']);
+    assert.equal(denied.status, 0, denied.stderr);
+    assert.match(denied.stdout, /runner cannot: ssh as deploy/);
+    assert.match(denied.stdout, /runner cannot: use sudo/);
+
+    stub(dir, 'sudo', 'case "$*" in *"sudo -n true"*) exit 0 ;; *) exit 1 ;; esac');
+    const leaked = run(dir, ['verify']);
+    assert.equal(leaked.status, 1);
+    assert.match(leaked.stderr, /runner could: use sudo/);
+  });
+});

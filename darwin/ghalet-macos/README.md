@@ -34,33 +34,14 @@ macOSの「リモートログイン」は有効にしない。画面共有とTai
    Settings → Actions → Runner groups でgroupを作り、Repository access にそのリポジトリを選ぶ。
 2. **builder01の画面**で、macOSの初期設定から `steward` を作る。Apple Accountにはサインインしない。
    FileVaultを有効にし、復旧キーを1Passwordに入れる。
-3. `steward` のターミナルで残りのアカウントを作る。パスワードはどれも別のものにして1Passwordに入れる。
+3. `steward` のターミナルで、checkout からアカウント作成と FileVault の Secure Token 付与を実行する。
+   パスワードはどれも別のものにして1Passwordに入れる。スクリプトは作成済みのアカウントを飛ばすので、失敗しても再実行できる。
 
    ```sh
-   sudo sysadminctl -addUser controller -fullName "ghalet" -password - -adminUser steward -adminPassword -
-   sudo sysadminctl -addUser runner -fullName "GitHub Actions jobs" -password -
-   sudo sysadminctl -addUser deploy -fullName "Nix deploy" -home /var/empty -shell /bin/sh -password -
-   sudo dscl . -create /Users/runner IsHidden 1
-   sudo dscl . -create /Users/deploy IsHidden 1
-   sudo fdesetup list
+   bash scripts/setup/builder01.sh accounts
    ```
 
-   最後の一覧に `controller` がなければ、FileVaultの画面で選べない。`runner` と `deploy` は出なくてよい。`controller` を足すには次を実行する。
-
-   ```sh
-   sudo sysadminctl -secureTokenOn controller -password - -adminUser steward -adminPassword -
-   ```
-
-4. Xcodeが必要なジョブを動かすなら、手元のMacでAppleのサイトからXcodeの `.xip` をダウンロードして送り、builder01の `steward` で入れる。
-   App Storeから入れないのは、CIの途中で勝手に上がるのを避けるためと、Apple Accountを置かないため。
-
-   ```sh
-   cd /Applications && sudo xip --expand /path/to/Xcode.xip
-   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-   sudo xcodebuild -license accept
-   sudo xcodebuild -runFirstLaunch
-   xcodebuild -downloadPlatform iOS
-   ```
+4. Xcodeが必要なジョブを動かすなら、[ルートのREADME](../../README.md#set-up)のXcodeの手順に従う。
 
 5. 再起動し、FileVaultの画面で `controller` を選んでログインする。**以後のデプロイは、`controller` がログインした状態で行う。**
    ログインしていないと、ghaletを起動できず途中で失敗する。
@@ -75,7 +56,7 @@ macOSの「リモートログイン」は有効にしない。画面共有とTai
    **タグなしで参加させない。** 自分の端末として扱われ、ジョブからtailnet全体に届いてしまう。
 
    ```sh
-   sudo tailscale up --ssh --operator=steward --advertise-tags=tag:builder
+   bash scripts/setup/builder01.sh tailscale
    ```
 
 8. System Settings → Privacy & Security → Full Disk Access に `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` を追加する。
@@ -89,20 +70,18 @@ macOSの「リモートログイン」は有効にしない。画面共有とTai
 
 10. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。**iOSシミュレータを使うジョブがあれば、それも試す。**
     `runner` は画面にログインしていないので、動かない可能性がある（[動かなかったとき](#シミュレータが動かないとき)）。
-11. builder01の `steward` で `sudo -iu runner` を実行し、次がどれも失敗することを確認する。1つでも通ったら、ジョブからも同じことができる。
+11. builder01の `steward` で次を実行し、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
+    1つでも通ったら、ジョブからも同じことができる。
 
     ```sh
-    ssh -o ConnectTimeout=5 deploy@builder01 true
-    curl -m 5 http://ras01:7070/health
-    sudo -n true
-    ls /Users/controller/.local/state/ghalet/credentials
+    bash scripts/setup/builder01.sh verify
     ```
 
 ## 2. 更新
 
 - **設定とghalet**: ghaletの版は[packages/ghalet.nix](../../packages/ghalet.nix)で固定している。マージしたら、remilisで `nix run .#deploy-builder01` を実行する。
   ghaletの版か起動設定が変わるときは、実行中のジョブを最長10分待ってから切り替わる。それより長いジョブは打ち切られる。
-- **Xcode**: 手順4をやり直す。
+- **Xcode**: ルートのREADMEのXcodeの手順をやり直す。
 - **macOS**: 自動では入らない。ジョブがないときに画面の前で入れ、再起動後に `controller` でログインする。
 
 ## 3. 設定を変える
