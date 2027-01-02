@@ -48,28 +48,29 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
 
 4. Xcodeが必要なジョブを動かすなら、[ルートのREADME](../../README.md#set-up)のXcodeの手順に従う。
 5. 再起動し、FileVaultの画面で `controller` を選んでログインする。
-6. ファストユーザスイッチで `steward` に入り、[ルートのREADME](../../README.md#set-up)に従ってNixとcheckoutを用意し、適用する。Homebrewは要らない。
+6. ファストユーザスイッチを有効にする。システム設定 → メニューバー → 「ファストユーザスイッチ」を「メニューバーに表示」にする。
+7. メニューバーのファストユーザスイッチから `steward` に入り、[ルートのREADME](../../README.md#set-up)に従ってNixとcheckoutを用意し、適用する。Homebrewは要らない。
 
    ```sh
    nix run .#switch-builder01
    ```
 
-7. Tailscaleのポリシーに `tag:builder` があることを確認してから、タグ付きで参加させる。
+8. Tailscaleのポリシーに `tag:builder` があることを確認してから、タグ付きで参加させる。
 
    ```sh
    bash hosts/builder01/scripts/tailscale.sh
    ```
 
-8. System Settings → Privacy & Security → Full Disk Access に `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` を追加する。
-9. remilisのcheckoutで、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
-   organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
+9. System Settings → Privacy & Security → Full Disk Access に `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` を追加する。
+10. remilisのcheckoutで、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
+    organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
 
-   ```sh
-   bash hosts/builder01/scripts/app-setup.sh OWNER/REPO
-   ```
+    ```sh
+    bash hosts/builder01/scripts/app-setup.sh OWNER/REPO
+    ```
 
-10. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。
-11. builder01の `steward` で、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
+11. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。
+12. builder01の `steward` で、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
 
     ```sh
     bash hosts/builder01/scripts/verify.sh
