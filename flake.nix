@@ -381,6 +381,10 @@
               inherit pkgs lib;
               ras01 = self.nixosConfigurations.ras01.config;
             };
+            ras01-tailscale-serve = import ./checks/ras01-tailscale-serve.nix {
+              inherit pkgs lib;
+              ras01 = self.nixosConfigurations.ras01.config;
+            };
             harbor01-clawpatrol = import ./checks/harbor01-clawpatrol.nix {
               inherit pkgs lib;
               harbor01 = self.nixosConfigurations.harbor01.config;

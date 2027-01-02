@@ -35,6 +35,7 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | Agent skills | `home/agents/skills/<skill-name>/SKILL.md` |
 | One-time machine setup scripts | `scripts/setup/` |
 | ras01 object storage buckets, IAM users, policies | `hosts/ras01/object-storage.nix` (module: `nixos/object-storage/`) |
+| ras01 published object directory over tailnet HTTPS | `hosts/ras01/system.nix` (module: `nixos/tailscale-serve/`) |
 | otel-lgtm stack and quota API on harbor01 | `nixos/otel-lgtm/`, enabled in `hosts/harbor01/otel-lgtm/` |
 | Tailnet policy and settings | `tailnet/` (`nix run .#tailnet-validate|plan|apply`) |
 | quota collectors on remilis and forge01 | `home/quota-dashboard/` |
