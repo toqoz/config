@@ -98,6 +98,52 @@ test('app-setup supports an organization runner group', () => {
   });
 });
 
+test('runner-tools installs rustup into the runner home and links proxies', () => {
+  withDir((dir) => {
+    stub(dir, 'sudo', `
+      echo "sudo $*" >>"$STUB_DIR/calls"
+      case "$*" in
+        *" test -x /Users/runner/.cargo/bin/rustup") exit 1 ;;
+        *"sh -c for tool"*) printf '%s\n' /Users/runner/.cargo/bin/cargo /Users/runner/.cargo/bin/rustc /Users/runner/.cargo/bin/rustup ;;
+        *) exit 0 ;;
+      esac`);
+    stub(dir, 'curl', 'echo "curl $*" >>"$STUB_DIR/calls"\nwhile [ $# -gt 0 ]; do if [ "$1" = -o ]; then echo fake >"$2"; fi; shift; done');
+    stub(dir, 'shasum', 'echo "shasum $*" >>"$STUB_DIR/calls"');
+
+    const result = run(dir, 'runner-tools.sh', []);
+    assert.equal(result.status, 0, result.stderr);
+    const log = calls(dir);
+    assert.match(log, /curl .*rustup\/archive\/1\.29\.4\/aarch64-apple-darwin\/rustup-init/);
+    assert.match(log, /shasum -a 256 -c -/);
+    assert.match(log, /sudo -u runner env HOME=\/Users\/runner CARGO_HOME=\/Users\/runner\/\.cargo RUSTUP_HOME=\/Users\/runner\/\.rustup .*rustup-init -y --no-modify-path --profile default --default-toolchain stable/);
+    assert.match(log, /sudo ln -sfn \/Users\/runner\/\.cargo\/bin\/cargo \/usr\/local\/bin\/cargo/);
+    assert.match(log, /sudo ln -sfn \/Users\/runner\/\.cargo\/bin\/rustc \/usr\/local\/bin\/rustc/);
+    assert.match(log, /sudo ln -sfn \/Users\/runner\/\.cargo\/bin\/rustup \/usr\/local\/bin\/rustup/);
+  });
+});
+
+test('runner-tools keeps an installed rustup and still links proxies', () => {
+  withDir((dir) => {
+    stub(dir, 'sudo', `
+      echo "sudo $*" >>"$STUB_DIR/calls"
+      case "$*" in
+        *"rustup --version"*) echo 'rustup 1.29.4 (abc 2026-01-01)' ;;
+        *"sh -c for tool"*) printf '%s\n' /Users/runner/.cargo/bin/cargo ;;
+        *) exit 0 ;;
+      esac`);
+    stub(dir, 'curl', 'echo "curl $*" >>"$STUB_DIR/calls"');
+    stub(dir, 'shasum', 'echo "shasum $*" >>"$STUB_DIR/calls"');
+
+    const result = run(dir, 'runner-tools.sh', []);
+    assert.equal(result.status, 0, result.stderr);
+    const log = calls(dir);
+    assert.doesNotMatch(log, /curl/);
+    assert.doesNotMatch(log, /rustup-init/);
+    assert.match(log, /sudo ln -sfn \/Users\/runner\/\.cargo\/bin\/cargo \/usr\/local\/bin\/cargo/);
+    assert.match(result.stderr, /rustup 1\.29\.4 already installed/);
+  });
+});
+
 test('tailscale joins with the builder tag', () => {
   withDir((dir) => {
     stub(dir, 'sudo', 'echo "sudo $*" >>"$STUB_DIR/calls"\nexec "$@"');

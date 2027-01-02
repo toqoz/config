@@ -60,17 +60,24 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
    bash hosts/builder01/scripts/tailscale.sh
    ```
 
-8. `bash scripts/open-nix-deploy-fda.sh` を実行し、Finder に表示された
-   `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy.app` を System Settings の Full Disk Access に追加する。
-9. remilisのcheckoutで、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
-   organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
+8. ジョブ用のRustを入れる。forge01のVMと同じくrustupをrunnerのホームに導入し、
+   proxyを `/usr/local/bin` にリンクする。
 
    ```sh
-   bash hosts/builder01/scripts/app-setup.sh OWNER/REPO
+   bash hosts/builder01/scripts/runner-tools.sh
    ```
 
-10. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。
-11. builder01の `steward` で、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
+9. `bash scripts/open-nix-deploy-fda.sh` を実行し、Finder に表示された
+   `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy.app` を System Settings の Full Disk Access に追加する。
+10. remilisのcheckoutで、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
+    organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
+
+    ```sh
+    bash hosts/builder01/scripts/app-setup.sh OWNER/REPO
+    ```
+
+11. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。
+12. builder01の `steward` で、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
 
     ```sh
     bash hosts/builder01/scripts/verify.sh
@@ -93,6 +100,20 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
 - **キャッシュ**: `/Users/runner` の下は自動では消えない。容量が増えたら手で消す。
 
 ログは `/Users/controller/Library/Logs/ghalet.jsonl` にある。
+
+### ジョブで使うツール
+
+Linuxのforge01 VMと違い、macOSでは次のものを個別に用意する。
+
+- **ビルドツール**: Xcode Command Line Tools（`git`、`make`、`clang`）をルートのREADMEに従って入れる。
+- **Rust**: `hosts/builder01/scripts/runner-tools.sh` が rustup 1.29.4 を `/Users/runner` に導入し、
+  `rustup`、`cargo`、`rustc` などのproxyを `/usr/local/bin` にリンクする。
+  既定のtoolchainは `stable`。リポジトリの `rust-toolchain.toml` に従い、toolchainとcargoキャッシュは
+  `/Users/runner/.rustup` と `.cargo` に残ってジョブ間で共有される。再実行しても導入済みなら入れ直さない。
+- **Playwright**: macOSには必要なライブラリとCJKフォントがあるため、追加パッケージは要らない。
+  workflowでは `npx playwright install chromium` を `--with-deps` なしで実行する。
+  ブラウザは `/Users/runner/Library/Caches/ms-playwright` に残り、ジョブ間で共有される。
+- **スワップ**: macOSが自動で管理するため、設定は要らない。
 
 ### シミュレータが動かないとき
 
