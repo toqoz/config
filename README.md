@@ -1,7 +1,7 @@
 # config
 
 macOS configuration managed with Nix, nix-darwin, and Home Manager, plus one
-NixOS host. remilis and forge01 share `home/base.nix`; Linux hosts share the
+NixOS host. remilis and forge01 share `home/dev.nix`; Linux hosts share the
 smaller `home/linux-base.nix`. Host entry points select their additional tools
 and apps.
 

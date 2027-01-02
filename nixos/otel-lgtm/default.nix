@@ -7,6 +7,7 @@ let
   inherit (lib) mkOption types;
 
   hardening = import ../../lib/systemdHardening.nix { inherit lib; };
+  vars = import ../../vars;
   stateDir = "/var/lib/otel-lgtm";
   dataDir = "${stateDir}/data";
 
@@ -25,7 +26,7 @@ in
 
     grafanaPort = mkOption {
       type = types.port;
-      default = 3370;
+      default = vars.otelLgtm.grafanaPort;
       description = "Loopback port for the Grafana UI; Tailscale Serve publishes it.";
     };
 
@@ -37,19 +38,19 @@ in
 
     otlpGrpcPort = mkOption {
       type = types.port;
-      default = 43170;
+      default = vars.otelLgtm.otlpGrpcPort;
       description = "Host port for OTLP/gRPC (forwarded to the container's 4317).";
     };
 
     otlpHttpPort = mkOption {
       type = types.port;
-      default = 43180;
+      default = vars.otelLgtm.otlpHttpPort;
       description = "Host port for OTLP/HTTP (forwarded to the container's 4318).";
     };
 
     prometheusPort = mkOption {
       type = types.port;
-      default = 9090;
+      default = vars.otelLgtm.prometheusPort;
       description = "Loopback port for the embedded Prometheus (forwarded to the container's 9090).";
     };
 
@@ -74,7 +75,7 @@ in
 
       port = mkOption {
         type = types.port;
-        default = 3371;
+        default = vars.otelLgtm.quotaApiPort;
         description = "Loopback port for the quota API; Tailscale Serve publishes it on the same port.";
       };
 

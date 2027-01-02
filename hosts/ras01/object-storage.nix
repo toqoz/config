@@ -1,8 +1,9 @@
 # Public declarations only. Each host uses its own separately delivered key.
 { lib, ... }:
 let
+  vars = import ../../vars;
   buckets = [ "handoff" "published" ];
-  hosts = [ "remilis" "forge01" "ras01" "grokbot" "muse" ];
+  inherit (vars.objectStorage) hosts;
   readAll = {
     inherit buckets;
     actions = [ "s3:ListAllMyBuckets" "s3:ListBucket" "s3:GetObject" "s3:ListBucketMultipartUploads" ];

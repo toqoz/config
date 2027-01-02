@@ -79,6 +79,21 @@
     let
       system = "aarch64-darwin";
       pkgs = import nixpkgs { inherit system; };
+
+      # Shared shell snippet: catch untracked .nix files before Nix evaluates
+      # the flake, because flakes ignore files that git does not track.
+      checkUntrackedNix = ''
+        if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+          untracked="$(git ls-files --others --exclude-standard -- '*.nix')"
+          if [ -n "$untracked" ]; then
+            echo "ERROR: Untracked .nix files detected (Nix flakes ignore untracked files):" >&2
+            echo "$untracked" >&2
+            echo "Run 'git add <file>' and try again." >&2
+            exit 1
+          fi
+        fi
+      '';
+
       mkDarwinCommand =
         {
           command,
@@ -95,9 +110,42 @@
             set -euo pipefail
 
             repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+            ${checkUntrackedNix}
             ${if useSudo then "exec sudo \"$(command -v darwin-rebuild)\" ${command} --flake \"$repo_root#${host}\" \"$@\"" else "exec darwin-rebuild ${command} --flake \"$repo_root#${host}\" \"$@\""}
           '';
         };
+
+      mkDarwinDiffCommand = host: pkgs.writeShellApplication {
+        name = "darwin-diff-${host}";
+        runtimeInputs = [ pkgs.git pkgs.nix pkgs.nvd pkgs.coreutils ];
+        text = ''
+          set -euo pipefail
+
+          repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+          ${checkUntrackedNix}
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+          nix build "$repo_root#darwinConfigurations.${host}.system" -o "$tmpdir/result"
+          if [ -e /run/current-system ]; then
+            nvd diff /run/current-system "$tmpdir/result"
+          else
+            readlink -f "$tmpdir/result"
+          fi
+        '';
+      };
+
+      verifyCommand = pkgs.writeShellApplication {
+        name = "verify";
+        runtimeInputs = [ pkgs.git pkgs.nix ];
+        text = ''
+          set -euo pipefail
+
+          repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+          cd "$repo_root"
+          ${checkUntrackedNix}
+          nix flake check --no-build
+        '';
+      };
 
       # Start the on-demand switch job of a host that imports darwin/deploy, from
       # another Mac. Unlike `switch-<host>`, it applies GitHub's main.
@@ -157,6 +205,7 @@
         runtimeInputs = [ commandPkgs.git ];
         text = ''
           repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+          ${checkUntrackedNix}
           exec nix build "$repo_root#nixosConfigurations.ras01.config.system.build.toplevel" "$@"
         '';
       };
@@ -168,6 +217,7 @@
           runtimeInputs = [ linuxPkgs.git linuxPkgs.nixos-rebuild ];
           text = ''
             repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+            ${checkUntrackedNix}
             exec sudo "$(command -v nixos-rebuild)" switch --flake "$repo_root#ras01" "$@"
           '';
         };
@@ -335,7 +385,19 @@
           type = "app";
           program = "${mkTailnetApp "apply"}/bin/tailnet-apply";
         };
-      };
+        verify = {
+          type = "app";
+          program = "${verifyCommand}/bin/verify";
+        };
+      } // builtins.listToAttrs (map
+        (host: {
+          name = "diff-${host}";
+          value = {
+            type = "app";
+            program = "${mkDarwinDiffCommand host}/bin/darwin-diff-${host}";
+          };
+        })
+        (builtins.attrNames self.darwinConfigurations));
 
       apps.aarch64-linux.build-ras01 = {
         type = "app";
@@ -378,6 +440,10 @@
               runner = self.darwinConfigurations.builder01.config;
             };
             ras01-object-storage = import ./checks/ras01-object-storage.nix {
+              inherit pkgs lib;
+              ras01 = self.nixosConfigurations.ras01.config;
+            };
+            ras01-tailscale-serve = import ./checks/ras01-tailscale-serve.nix {
               inherit pkgs lib;
               ras01 = self.nixosConfigurations.ras01.config;
             };

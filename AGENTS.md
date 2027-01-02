@@ -6,7 +6,7 @@ This repo manages the machine environment with Nix, nix-darwin, and Home Manager
 
 Each tool's module owns its packages and settings. Host entry points select modules:
 
-- `home/base.nix` — shared development profile for remilis and forge01
+- `home/dev.nix` — shared development profile for remilis and forge01
 - `home/linux-base.nix` — shared Home Manager profile for Linux hosts
 - `hosts/<host>/default.nix` — host username plus its system and Home Manager modules
 - `darwin/base.nix` — shared Darwin module list for remilis and forge01; builder01 leaves it out, so that no apps or secrets reach it
@@ -15,7 +15,7 @@ Each tool's module owns its packages and settings. Host entry points select modu
 - `nixos/<module>/` — NixOS service modules, imported by Linux hosts such as ras01
 - `packages/` — custom Nix packages
 
-Add shared tools through `home/base.nix`; keep host-specific additions in the host's import list or package module. Reuse tool modules rather than copying their settings between hosts.
+Add shared tools through `home/dev.nix`; keep host-specific additions in the host's import list or package module. Reuse tool modules rather than copying their settings between hosts.
 
 | Change | Edit |
 |---|---|
@@ -26,7 +26,7 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | Which GitHub account git and gh use for a repository | `home/git-identities/`; files are written by `scripts/install-git-identity.sh` |
 | ras01 git identities (sops contexts) | `nixos/git-identities/`, enabled in `hosts/ras01/system.nix` |
 | Neovim packages, LSPs, extra tools | `home/neovim/default.nix` |
-| Shared CLI tools / remilis-only CLI tools | `home/base.nix` / `home/packages.nix` |
+| Shared CLI tools / remilis-only CLI tools | `home/dev.nix` / `home/packages.nix` |
 | Docker on remilis and forge01 (Colima VM, docker CLI) | `home/colima.nix`, sizes in `hosts/remilis/default.nix` |
 | Claude Code settings and permissions | `home/agents/claude-code/` |
 | Shared MCP server definitions | `home/agents/mcp.nix`, imported only by remilis |
@@ -35,9 +35,11 @@ Add shared tools through `home/base.nix`; keep host-specific additions in the ho
 | Agent skills | `home/agents/skills/<skill-name>/SKILL.md` |
 | One-time machine setup scripts | `scripts/setup/` |
 | ras01 object storage buckets, IAM users, policies | `hosts/ras01/object-storage.nix` (module: `nixos/object-storage/`) |
+| ras01 published object directory over tailnet HTTPS | `hosts/ras01/system.nix` (module: `nixos/tailscale-serve/`) |
 | otel-lgtm stack and quota API on harbor01 | `nixos/otel-lgtm/`, enabled in `hosts/harbor01/otel-lgtm/` |
 | Tailnet policy and settings | `tailnet/` (`nix run .#tailnet-validate|plan|apply`) |
 | quota collectors on remilis and forge01 | `home/quota-dashboard/` |
+| Shared host, port, and object-storage facts | `vars/default.nix` |
 | harbor01 GitHub gateway policy (accounts, rules) | `hosts/harbor01/clawpatrol/gateway.hcl`, with a case in `checks/harbor01-clawpatrol.nix` (module: `nixos/clawpatrol/`) |
 | gh and git wrappers that use the gateway (remilis, forge01) | `home/github-gateway/` |
 | forge01 on-demand deploy job (launchd, `deploy` account, Full Disk Access launcher) | `darwin/deploy/` (scripts: `scripts/nix-deploy-run.sh`, `scripts/deploy-darwin.sh`) |

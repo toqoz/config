@@ -1,6 +1,6 @@
 # Home Manager profile shared by every Linux host. It stays deliberately small:
 # these hosts are small boards that evaluate this configuration on-device, so
-# the darwin profile in ./base.nix (agents, GUI tools, heavy language runtimes)
+# the darwin profile in ./dev.nix (agents, GUI tools, heavy language runtimes)
 # is not a baseline here.
 { pkgs, ... }:
 {

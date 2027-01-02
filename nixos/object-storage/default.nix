@@ -8,6 +8,7 @@ let
   cfg = config.services.objectStorage;
   inherit (lib) mkOption types;
 
+  vars = import ../../vars;
   rootDir = "/var/lib/versitygw-root";
   rootCredentials = "${rootDir}/root-credentials";
   socket = "/run/versitygw/iam.sock";
@@ -125,13 +126,13 @@ in
 
     s3Port = mkOption {
       type = types.port;
-      default = 7070;
+      default = vars.objectStorage.s3Port;
       description = "S3 API port. Reachable only through `tailnetInterface` and loopback.";
     };
 
     iamPort = mkOption {
       type = types.port;
-      default = 7071;
+      default = vars.objectStorage.iamPort;
       description = "IAM API port, bound to 127.0.0.1 only.";
     };
 

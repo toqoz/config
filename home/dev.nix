@@ -1,3 +1,4 @@
+# Home Manager profile shared by the development Macs (remilis and forge01).
 { pkgs, llm-agents, hunk, ... }:
 {
   imports = [
