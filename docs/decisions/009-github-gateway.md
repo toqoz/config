@@ -21,7 +21,7 @@
   - `toqoz/config` の `main` の変更は、forge01 では承認を待つ。remilis と forge01 が root で適用するため。remilis ではそのまま通す。本人が普段から push しており、エージェントも同じ macOS アカウントで動くので、承認を挟んでも境界にならない。
   - 承認の対象かどうかをルールが読み取れない形の操作は拒否する。
   - ほかの操作は止めない。
-- クライアントは `home/base.nix` に入れ、remilis と forge01 で同じものを使う。アカウントは 008 の wrapper が決め、ここではその資格情報を差し替えるだけにする。番号は GitHub アカウントの番号で、`~/.config/nix-contexts` に出てくる順に数える。複数の organization が同じアカウントを使うため。
+- クライアントは `home/dev.nix` に入れ、remilis と forge01 で同じものを使う。アカウントは 008 の wrapper が決め、ここではその資格情報を差し替えるだけにする。番号は GitHub アカウントの番号で、`~/.config/nix-contexts` に出てくる順に数える。複数の organization が同じアカウントを使うため。
 - ゲートウェイへの接続には、ユーザー空間の WireGuard クライアント wireproxy を使う。ループバックの HTTP プロキシになるだけで、root もシステム拡張も要らない。
 - 入口は 2 つに分ける。
   - ダッシュボードと join は、Tailscale Service `svc:clawpatrol` の 443 番で公開する。URL にマシン名とポートが入らず、誰が使えるかを Service ごとに決められる。ゲートウェイ自身は harbor01 の loopback でだけ待つ。

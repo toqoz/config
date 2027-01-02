@@ -9,13 +9,12 @@ buildGoModule rec {
   version = "0.3.0";
 
   # Fork pin carrying the macOS runner symlink permission fix. Replace with
-  # upstream once the fix is released; the runner VM on forge01 pins its own
-  # deb in darwin/ghalet/lima.yaml.
+  # upstream once the fix is released.
   src = fetchFromGitHub {
     owner = "toqoz";
     repo = "ghalet";
-    rev = "90b875aae0d16b625656475f4916bbd696ea5f23";
-    hash = "sha256-tIWFbB1Dlhe+Z72FoSKrdfQhC2ke5CgflLZ58rQm6v8=";
+    rev = "3543b7240b2b04d59c15d93df920f028faf443cd";
+    hash = "sha256-WaiqiMTmRnwtGJmlmNn6rzok/7CKIC+/OGAozwT3AqI=";
   };
 
   vendorHash = "sha256-1dn3c94Erm2wXiDVnJ/uOmQywfOkdUaScHAiEH60gLY=";

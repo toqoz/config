@@ -10,6 +10,7 @@
     ./object-storage.nix
     ../../nixos/base.nix
     ../../nixos/git-identities
+    ../../nixos/tailscale-serve
   ];
 
   nixpkgs.hostPlatform = "aarch64-linux";
@@ -36,19 +37,13 @@
 
   hardware.bluetooth.enable = true;
 
+  services.tailscaleServe.published = {
+    port = 8888;
+    target = "/var/lib/versitygw/data/published";
+  };
   systemd.services.tailscale-serve-published = {
-    description = "Serve published objects on the tailnet";
-    wantedBy = [ "multi-user.target" ];
-    wants = [ "tailscaled.service" "versitygw-reconcile.service" ];
-    after = [ "tailscaled.service" "versitygw-reconcile.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = "${pkgs.tailscale}/bin/tailscale serve --bg --https=8888 /var/lib/versitygw/data/published";
-      ExecStop = "${pkgs.tailscale}/bin/tailscale serve --https=8888 off";
-      Restart = "on-failure";
-      RestartSec = "5s";
-    };
+    wants = [ "versitygw-reconcile.service" ];
+    after = [ "versitygw-reconcile.service" ];
   };
 
   # Local console recovery. The board is headless and has no out-of-band access,

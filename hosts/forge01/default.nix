@@ -7,7 +7,6 @@
     imports = builtins.sort (a: b: toString a < toString b) ((import ../../darwin/base.nix) ++ [
       ../../darwin/apps/rpi-imager.nix
       ../../darwin/deploy
-      ../../darwin/ghalet
       ../../darwin/spotlight.nix
     ]);
 
@@ -32,7 +31,7 @@
   homeModule = { ... }:
   {
     imports = [
-      ../../home/base.nix
+      ../../home/dev.nix
       ../../home/agents/claude-code
       ../../home/agents/mcp.nix
       ../../home/agents/codex/app-server.nix

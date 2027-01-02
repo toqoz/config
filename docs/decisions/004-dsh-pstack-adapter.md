@@ -109,7 +109,7 @@ pstack のティアは `models.json` で `opus`=default / `fable`=strongest / `s
 
 | 役割 | 形式 | 置き場所 |
 |---|---|---|
-| pstack の取り込み | nix（`programs.agent-skills.sources` + `home.file`） | `home/agents/pstack/default.nix`（[home/base.nix](../../home/base.nix) の imports に追加） |
+| pstack の取り込み | nix（`programs.agent-skills.sources` + `home.file`） | `home/agents/pstack/default.nix`（[home/dev.nix](../../home/dev.nix) の imports に追加） |
 | ツール・別名の対応表 | Markdown スキル1枚 | `home/agents/skills/pstack-dsh/SKILL.md` |
 | 運用ポリシー | Markdown 3行 | `~/.agents/AGENTS.md`（`home.file`） |
 
@@ -171,7 +171,7 @@ P0 は次の4ファイルで構成する。
 |---|---|
 | [home/agents/pstack/default.nix](../../home/agents/pstack/default.nix) | pin（rev + hash）、`sources.pstack`、`~/.agents/pstack-src`、`~/.agents/AGENTS.md`、採用スキル 45 件（うち `principle-*` 24 件） |
 | [home/agents/skills/pstack-dsh/SKILL.md](../../home/agents/skills/pstack-dsh/SKILL.md) | ツール対応、subagent の翻訳、別名→バックエンド表、運用ポリシー |
-| [home/base.nix](../../home/base.nix) | `./agents/pstack` を imports に追加 |
+| [home/dev.nix](../../home/dev.nix) | `./agents/pstack` を imports に追加 |
 | [t/agent-pstack.test.mts](../../t/agent-pstack.test.mts) | DSH と Pi の rev 一致、hash 形式、スキル一覧の重複、必須スキル、frontmatter |
 
 採用セットは `enabled` リストで管理する。`poteto-mode` が `../principle-*/SKILL.md` を siblings として参照するため、principles は 24 件すべて有効にしてある。

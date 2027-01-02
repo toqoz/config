@@ -29,13 +29,8 @@ let
   extraHome = lib.subtractLists
     (toolPaths remilisHome ++ paths forgeDeepseek ++ paths forgePnpm ++ paths forgeT3Code)
     (toolPaths forgeHome);
-  # forge01 runs the ghalet runner VM, so the ghalet VM commands are the
-  # permitted environment.systemPackages divergences.
-  byName = name: builtins.filter (package: (package.name or "") == name);
   extraSystem = lib.subtractLists
-    (paths remilis.environment.systemPackages
-      ++ paths (byName "ghalet-vm-setup" forge.environment.systemPackages)
-      ++ paths (byName "ghalet-vm-resize" forge.environment.systemPackages))
+    (paths remilis.environment.systemPackages)
     (paths forge.environment.systemPackages);
   normalize = home: lib.replaceStrings [ home.home.homeDirectory ] [ "$HOME" ];
   sameText = path:

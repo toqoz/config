@@ -7,6 +7,7 @@ let
   inherit (lib) mkOption types;
 
   stateDir = "/var/lib/clawpatrol";
+  hardening = import ../../lib/systemdHardening.nix { inherit lib; };
 
   # A broken policy fails the build instead of stopping the gateway on switch.
   configFile = pkgs.runCommand "clawpatrol-gateway.hcl" { } ''
@@ -109,7 +110,7 @@ in
         # is told to stop them. Three parallel 180 MB clones peaked at 756 MB.
         GOMEMLIMIT = "1GiB";
       };
-      serviceConfig = {
+      serviceConfig = hardening.mkDefaults hardening.service // {
         User = "clawpatrol";
         Group = "clawpatrol";
         StateDirectory = "clawpatrol";
@@ -120,28 +121,7 @@ in
         RestartSec = 5;
         MemoryHigh = "1536M";
         MemoryMax = "2G";
-
-        CapabilityBoundingSet = "";
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectClock = true;
-        ProtectControlGroups = true;
-        ProtectHostname = true;
-        ProtectKernelLogs = true;
-        ProtectKernelModules = true;
-        ProtectKernelTunables = true;
-        ProtectProc = "invisible";
-        LockPersonality = true;
-        MemoryDenyWriteExecute = true;
-        RestrictNamespaces = true;
-        RestrictRealtime = true;
-        RestrictSUIDSGID = true;
         RestrictAddressFamilies = [ "AF_INET" "AF_INET6" "AF_UNIX" "AF_NETLINK" ];
-        SystemCallArchitectures = "native";
-        SystemCallFilter = [ "@system-service" "~@privileged" ];
       };
     };
   };
