@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -17,7 +18,7 @@ jobs:
         run: nix shell nixpkgs#nodejs -c node --test t/*.test.mts
 
   flake:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31
