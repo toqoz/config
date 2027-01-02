@@ -72,7 +72,20 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+function checkVersion(version: string): void {
+  if (!/^[0-9A-Za-z.+_-]+$/.test(version)) {
+    throw new Error(`Invalid version ${JSON.stringify(version)}`);
+  }
+}
+
+function checkHash(hash: string): void {
+  if (!/^sha256-[A-Za-z0-9+/=_-]+$/.test(hash)) {
+    throw new Error(`Invalid hash ${JSON.stringify(hash)}`);
+  }
+}
+
 export function replaceVersion(text: string, version: string): string {
+  checkVersion(version);
   const match = VERSION.exec(text);
   if (!match) throw new Error('No version assignment found');
   const start = match.index + match[0].indexOf('"') + 1;
@@ -81,6 +94,7 @@ export function replaceVersion(text: string, version: string): string {
 }
 
 export function replaceHashAfterName(text: string, name: string, hash: string): string {
+  checkHash(hash);
   const names = [...text.matchAll(NAME)];
   const entry = names.find((match) => match[1] === name);
   if (!entry) throw new Error(`No source named ${name}`);
@@ -92,6 +106,7 @@ export function replaceHashAfterName(text: string, name: string, hash: string): 
 }
 
 export function replaceAllHashes(text: string, hash: string): string {
+  checkHash(hash);
   if (!HASH.test(text)) throw new Error('No hash found');
   return text.replace(new RegExp(HASH.source, 'g'), `hash = "${hash}";`);
 }

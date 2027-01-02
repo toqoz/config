@@ -40,6 +40,8 @@ git worktree add --quiet -b "$branch" "$worktree" origin/main
     echo "update-inputs: no changes"
     exit 0
   fi
+  nix flake check --no-build
+  "$NODE" --test t/update-packages.test.mts
   git add -A
   git commit -m "chore: update inputs"
   git push --quiet -u origin "$branch"

@@ -30,6 +30,13 @@ test('isEligible compares publish time with cooldown', () => {
   assert.equal(isEligible('2027-01-01T01:00:00Z', parseDuration('48h'), now), false);
 });
 
+test('replaceVersion and replaceHashAfterName reject invalid values', () => {
+  const text = '{ version = "1.0.0"; hash = "sha256-old="; }';
+  assert.throws(() => replaceVersion(text, '1.0.0"; system("x")'), /Invalid version/);
+  assert.throws(() => replaceHashAfterName(text, 'missing', 'sha256-new='), /No source named/);
+  assert.throws(() => replaceHashAfterName(text, 'asset', 'sha256-bad"'), /Invalid hash/);
+});
+
 test('replaceVersion and replaceHashAfterName update the intended entries', () => {
   const text = [
     '{',
