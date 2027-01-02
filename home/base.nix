@@ -70,6 +70,7 @@
     ripgrep
     fd
     git-wt
+    hunk
     # Generates .xcodeproj from a project spec; Xcode comes from darwin/apps.
     xcodegen
     openssh
