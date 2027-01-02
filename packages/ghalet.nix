@@ -1,32 +1,37 @@
-{ lib, stdenvNoCC, fetchurl, unzip }:
+{
+  buildGoModule,
+  fetchFromGitHub,
+  lib,
+}:
 
-stdenvNoCC.mkDerivation rec {
+buildGoModule rec {
   pname = "ghalet";
   version = "0.3.0";
 
-  # Upstream's release binary, with the hash from the SHA256SUMS file of the
-  # same release. The runner VM on forge01 pins its own deb in
-  # darwin/ghalet/lima.yaml.
-  src = fetchurl {
-    url = "https://github.com/Songmu/ghalet/releases/download/v${version}/ghalet_v${version}_darwin_arm64.zip";
-    hash = "sha256-+9BICg6NbA3bJw+0v88CNrg2RVyZnCvPjSElbg6+bGk=";
+  # Fork pin carrying the macOS runner symlink permission fix. Replace with
+  # upstream once the fix is released; the runner VM on forge01 pins its own
+  # deb in darwin/ghalet/lima.yaml.
+  src = fetchFromGitHub {
+    owner = "toqoz";
+    repo = "ghalet";
+    rev = "90b875aae0d16b625656475f4916bbd696ea5f23";
+    hash = "sha256-tIWFbB1Dlhe+Z72FoSKrdfQhC2ke5CgflLZ58rQm6v8=";
   };
 
-  nativeBuildInputs = [ unzip ];
-  # Keep the upstream code signature intact.
-  dontFixup = true;
+  vendorHash = "sha256-1dn3c94Erm2wXiDVnJ/uOmQywfOkdUaScHAiEH60gLY=";
 
-  installPhase = ''
-    runHook preInstall
-    install -Dm0755 ghalet "$out/bin/ghalet"
-    runHook postInstall
-  '';
+  subPackages = [ "cmd/ghalet" ];
+
+  ldflags = [
+    "-s"
+    "-w"
+    "-X github.com/Songmu/ghalet.Revision=${src.rev}"
+  ];
 
   meta = {
     description = "Lightweight controller for self-hosted GitHub Actions runners";
     homepage = "https://github.com/Songmu/ghalet";
     license = lib.licenses.mit;
-    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     platforms = [ "aarch64-darwin" ];
     mainProgram = "ghalet";
   };
