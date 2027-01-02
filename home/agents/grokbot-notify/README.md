@@ -5,7 +5,7 @@ delivers the outbox every 30 seconds, outside the model's command sandbox.
 The model does not invoke a notification skill or request escalated execution.
 
 This change covers config only. The Grok Bot prompt builder and webhook receiver
-in `kidscannon/grokbot` still need the protocol changes below before rollout.
+still need the protocol changes below before rollout.
 
 ## Registration
 
