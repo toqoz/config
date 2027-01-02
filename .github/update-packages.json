@@ -1,0 +1,30 @@
+{
+  "groups": {
+    "npm": {
+      "cooldown": "48h",
+      "packages": {
+        "modern-web-guidance": {
+          "file": "packages/modern-web-guidance.nix",
+          "source": "npm",
+          "package": "modern-web-guidance"
+        },
+        "vite-plus": {
+          "file": "packages/vite-plus.nix",
+          "source": "npm",
+          "package": "@voidzero-dev/vite-plus-cli-darwin-arm64"
+        }
+      }
+    },
+    "github": {
+      "cooldown": "48h",
+      "packages": {
+        "clawpatrol": {
+          "file": "packages/clawpatrol.nix",
+          "source": "github-release",
+          "repo": "denoland/clawpatrol",
+          "tagPrefix": "v"
+        }
+      }
+    }
+  }
+}

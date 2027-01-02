@@ -336,6 +336,8 @@ Some updates require work outside this repository:
 
 Update pins in the linked definitions, then build, check, and switch.
 Unless noted below, these packages have no configured app self-update path.
+The daily `update-packages` workflow updates the npm packages and `clawpatrol`
+after a 48-hour cooldown; other pins stay manual.
 
 | Package | Definition |
 | ------- | ---------- |
