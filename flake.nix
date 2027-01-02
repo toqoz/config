@@ -113,7 +113,7 @@
           text = ''
             export DEPLOY_LABEL=${job.label} DEPLOY_LOG=${job.log} DEPLOY_REVISION=${job.revision}
             export DEPLOY_REPO=${job.repo} DEPLOY_BRANCH=${job.branch}
-            export DEPLOY_CHECKOUT=src/github.com/ToQoz/config
+            export DEPLOY_CHECKOUT=src/github.com/toqoz/config
             exec bash ${./scripts/deploy-darwin.sh} ${user}@${host} ${username}@${host}
           '';
         };

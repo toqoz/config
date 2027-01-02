@@ -60,9 +60,9 @@ that cover what only some machines need.
 5. Clone this repository to this exact path. Activation links tool configurations (zed, rex, starship, and others) straight into the checkout with out-of-store symlinks, so edits apply without a rebuild. Running `switch-<host>` from a remote flake reference works but leaves those symlinks dangling, so always clone first.
 
    ```sh
-   mkdir -p "$HOME/src/github.com/ToQoz"
-   git clone https://github.com/toqoz/config.git "$HOME/src/github.com/ToQoz/config"
-   cd "$HOME/src/github.com/ToQoz/config"
+   mkdir -p "$HOME/src/github.com/toqoz"
+   git clone https://github.com/toqoz/config.git "$HOME/src/github.com/toqoz/config"
+   cd "$HOME/src/github.com/toqoz/config"
    ```
 
 6. Back up existing Git, shell, Codex, and skill configuration, then run this Mac's switch app from the integrated `main` checkout, not a worktree. Activation synchronizes skill directories and replaces Codex settings while preserving its `projects` table. **Homebrew activation uninstalls formulae and casks not selected by this host.**

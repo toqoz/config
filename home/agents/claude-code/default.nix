@@ -15,7 +15,7 @@ in
     Edits made here will be lost on the next `darwin-rebuild switch`.
 
     Canonical source for skills:
-      ~/src/github.com/ToQoz/config/home/agents/skills/
+      ~/src/github.com/toqoz/config/home/agents/skills/
   '';
 
   # Enforce claude-code user-state toggles that are NOT part of the

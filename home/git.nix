@@ -60,7 +60,7 @@
       diff.algorithm = "histogram";
       merge.tool = "vimdiff";
 
-      github.user = "ToQoz";
+      github.user = "toqoz";
       ghq.root = "~/src";
 
       # k1LoW/git-wt: place worktrees under <repo>/.git/wt/<branch> so they

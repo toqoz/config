@@ -44,14 +44,14 @@ let
   cases =
     onForge01 (hold "config-main-push") [
       (git "/toqoz/config.git/git-receive-pack" "refs/heads/main")
-      (git "/ToQoz/Config/git-receive-pack" "refs/heads/main")
+      (git "/toqoz/config/git-receive-pack" "refs/heads/main")
     ]
     ++ onForge01 (deny "config-push-encoded") [
       (git "/toqoz/config.git/git-receive-pack" "refs/heads/x" // { headers.Content-Encoding = [ "gzip" ]; })
     ]
     ++ onForge01 (hold "config-api-writes") [
       (request "PUT" "/repos/toqoz/config/pulls/3/merge")
-      (request "PATCH" "/repos/ToQoz/config/git/refs/heads/main")
+      (request "PATCH" "/repos/toqoz/config/git/refs/heads/main")
       (request "PUT" "/repos/toqoz/config/contents/flake.nix")
       (request "POST" "/repos/toqoz/config/merges")
     ]

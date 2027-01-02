@@ -1,4 +1,4 @@
-# ToQoz/config
+# toqoz/config
 
 This repo manages the machine environment with Nix, nix-darwin, and Home Manager.
 
