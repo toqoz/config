@@ -67,11 +67,6 @@ in
       '';
     };
 
-    tailnetInterface = mkOption {
-      type = types.str;
-      default = "tailscale0";
-      description = "The only interface on which the quota API HTTPS port is open.";
-    };
 
     api = {
       enable = lib.mkEnableOption "the read-only quota JSON API";
@@ -137,18 +132,18 @@ in
       ];
     };
 
-    # Host Serve listens on the node's tailnet address, so the NixOS firewall
-    # has to allow the API port there. The service endpoints are handled by
-    # tailscaled's Service VIP and do not need a host firewall rule.
-    networking.firewall.interfaces.${cfg.tailnetInterface}.allowedTCPPorts =
-      lib.mkIf (cfg.api.enable && cfg.api.tailscaleServe) [ cfg.api.port ];
-
     # tailscaled terminates TLS and forwards the bytes. An http:// target would
     # make port 443 speak plain HTTP, and https:// expects TLS on the backend.
+    # The API shares the same Tailscale Service on its own port, so no host
+    # Serve entry or firewall hole is needed.
     services.tailscale.serve = {
       enable = true;
-      services.${cfg.tailscaleService}.endpoints."tcp:443" =
-        "tls-terminated-tcp://127.0.0.1:${toString cfg.grafanaPort}";
+      services.${cfg.tailscaleService}.endpoints = {
+        "tcp:443" = "tls-terminated-tcp://127.0.0.1:${toString cfg.grafanaPort}";
+      } // lib.optionalAttrs (cfg.api.enable && cfg.api.tailscaleServe) {
+        "tcp:${toString cfg.api.port}" =
+          "tls-terminated-tcp://127.0.0.1:${toString cfg.api.port}";
+      };
     };
     # This fails until tailscaled has connected, which systemd cannot wait for.
     # mkDefault lets clawpatrol or another Serve user own the same setting.
@@ -186,23 +181,5 @@ in
       };
     };
 
-    # tailscale-serve uses `serve set-config --all`, which replaces the host's
-    # own Serve entries. PartOf makes this unit re-add the API port whenever
-    # that configuration is rewritten.
-    systemd.services.tailscale-serve-quota-api = lib.mkIf (cfg.api.enable && cfg.api.tailscaleServe) {
-      description = "Publish the quota API on the tailnet";
-      wantedBy = [ "multi-user.target" ];
-      wants = [ "tailscaled.service" "tailscale-serve.service" "quota-api.service" ];
-      after = [ "tailscaled.service" "tailscale-serve.service" "quota-api.service" ];
-      partOf = [ "tailscale-serve.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = "${pkgs.tailscale}/bin/tailscale serve --bg --https=${toString cfg.api.port} http://127.0.0.1:${toString cfg.api.port}";
-        ExecStop = "${pkgs.tailscale}/bin/tailscale serve --https=${toString cfg.api.port} off";
-        Restart = "on-failure";
-        RestartSec = "5s";
-      };
-    };
   };
 }

@@ -8,7 +8,7 @@
     enable = true;
     rootUrl = "https://grafana.tail99f21.ts.net/";
     # Read-only JSON snapshot for scripts and agents:
-    # https://harbor01.tail99f21.ts.net:3371/quota
+    # https://grafana.tail99f21.ts.net:3371/quota
     api.enable = true;
   };
 }

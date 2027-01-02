@@ -78,7 +78,7 @@ provider resets early keeps its old value until the tool runs again.
 `quota-api` answers a single JSON snapshot for scripts and agents:
 
 ```sh
-curl -s https://harbor01.<tailnet>.ts.net:3371/quota | jq .
+curl -s https://grafana.<tailnet>.ts.net:3371/quota | jq .
 ```
 
 ```json
@@ -163,10 +163,9 @@ hour is sparse.
 - Data lives in `/var/lib/otel-lgtm/data` on harbor01 (mounted at `/data`) with
   90-day Prometheus retention. Removing that directory deletes history.
 - The image tag is pinned in `services.otelLgtm.image`; bump it deliberately.
-- The quota API runs as `quota-api.service` on harbor01 and is republished by
-  `tailscale-serve-quota-api.service` on host HTTPS port 3371. The unit is
-  `PartOf` `tailscale-serve.service`, because `serve set-config --all` replaces
-  the host's other Serve entries.
+- The quota API runs as `quota-api.service` on harbor01 and shares the
+  `svc:grafana` Tailscale Service on port 3371. No host Serve entry or firewall
+  rule is needed.
 - Dashboards are provisioned from `dashboards/dashboard.json` (
   `provider.yaml` registers the folder). UI edits are not persisted.
 

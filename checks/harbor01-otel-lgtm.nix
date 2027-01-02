@@ -5,7 +5,6 @@ let
   cfg = harbor01.services.otelLgtm;
   container = harbor01.virtualisation.oci-containers.containers.otel-lgtm;
   api = harbor01.systemd.services.quota-api;
-  apiServe = harbor01.systemd.services.tailscale-serve-quota-api;
   dashboard = "127.0.0.1:${toString cfg.grafanaPort}";
   prometheus = "127.0.0.1:${toString cfg.prometheusPort}";
 in
@@ -26,9 +25,11 @@ assert lib.assertMsg (
 ) "harbor01 must host the pinned otel-lgtm stack with private Grafana and Prometheus ports, tailnet OTLP ports, and its data on /var/lib/otel-lgtm";
 assert lib.assertMsg (
   harbor01.services.tailscale.serve.enable
-  && harbor01.services.tailscale.serve.services.grafana.endpoints
-    == { "tcp:443" = "tls-terminated-tcp://${dashboard}"; }
-) "Grafana must be published through the svc:grafana Tailscale Service on port 443";
+  && harbor01.services.tailscale.serve.services.grafana.endpoints == {
+    "tcp:443" = "tls-terminated-tcp://${dashboard}";
+    "tcp:${toString cfg.api.port}" = "tls-terminated-tcp://127.0.0.1:${toString cfg.api.port}";
+  }
+) "Grafana and the quota API must be published through the svc:grafana Tailscale Service";
 assert lib.assertMsg (
   api.enable
   && lib.elem "QUOTA_API_PORT=${toString cfg.api.port}" api.serviceConfig.Environment
@@ -37,16 +38,9 @@ assert lib.assertMsg (
   && !(lib.hasInfix "0.0.0.0" api.serviceConfig.ExecStart)
 ) "the quota API must run as a dynamic user and read the stack's loopback Prometheus";
 assert lib.assertMsg (
-  harbor01.networking.firewall.interfaces.${cfg.tailnetInterface}.allowedTCPPorts
-    == [ cfg.api.port ]
-  && !(lib.elem cfg.api.port harbor01.networking.firewall.allowedTCPPorts)
-) "the quota API HTTPS port must be open on the tailnet interface only";
-assert lib.assertMsg (
-  apiServe.enable
-  && lib.elem "tailscale-serve.service" apiServe.partOf
-  && lib.hasInfix "https=${toString cfg.api.port}" apiServe.serviceConfig.ExecStart
-  && lib.hasInfix "http://127.0.0.1:${toString cfg.api.port}" apiServe.serviceConfig.ExecStart
-) "the quota API must be republished after Tailscale Serve configuration changes";
+  !(harbor01.systemd.services ? tailscale-serve-quota-api)
+  && !(lib.elem cfg.api.port harbor01.networking.firewall.interfaces.tailscale0.allowedTCPPorts)
+) "the quota API must not need a host Serve entry or a firewall hole";
 pkgs.runCommand "harbor01-otel-lgtm-contract" { } ''
   touch "$out"
 ''
