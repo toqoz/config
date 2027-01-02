@@ -8,7 +8,7 @@ let
   sudoRules = lib.filter (lib.hasInfix "NOPASSWD")
     (lib.splitString "\n" runner.security.sudo.extraConfig);
   toJobs = lib.hasPrefix "${controller} ALL=(${jobs}:staff) NOPASSWD: /nix/store/";
-  template = lib.splitString "\n" (builtins.readFile ../darwin/ghalet-macos/config.yaml);
+  template = lib.splitString "\n" (builtins.readFile ../hosts/builder01/config.yaml);
 in
 # The primary user is tailscaled's operator and may use sudo.
 assert lib.assertMsg (!(lib.elem runner.system.primaryUser [ controller jobs ]))

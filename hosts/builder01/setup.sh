@@ -4,11 +4,13 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-usage: builder01.sh <command> [args]
+usage: hosts/builder01/setup.sh <command> [args]
 
   accounts              create controller, runner, and deploy accounts, hide
                         runner/deploy, and give controller a FileVault token
   tailscale             join the tailnet with tag:builder and Tailscale SSH
+  app-setup SCOPE [SCALE_SET] [RUNNER_GROUP]
+                        register the GitHub App from remilis, then apply and check status
   verify                check that a runner job cannot reach privileged things
 USAGE
 }
@@ -62,6 +64,20 @@ join_tailscale() {
   sudo tailscale up --ssh --operator=steward --advertise-tags=tag:builder
 }
 
+app_setup() {
+  scope=${1:?usage: hosts/builder01/setup.sh app-setup SCOPE [SCALE_SET] [RUNNER_GROUP]}
+  scale_set=${2:-builder01-macos}
+  runner_group=${3:-}
+  host=${BUILDER01_HOST:-builder01}
+  setup_args=(ghalet app setup --scope "$scope" --scale-set "$scale_set" --listen 127.0.0.1:8765 --no-browser)
+  if [ -n "$runner_group" ]; then
+    setup_args+=(--runner-group "$runner_group")
+  fi
+  ssh -t -L 8765:127.0.0.1:8765 "controller@$host" "${setup_args[@]}"
+  ssh "controller@$host" ghalet apply
+  ssh "controller@$host" ghalet status --fail-on-error
+}
+
 verify() {
   failures=0
   check_denied() {
@@ -89,6 +105,7 @@ fi
 case "$command" in
   accounts) accounts "$@" ;;
   tailscale) join_tailscale "$@" ;;
+  app-setup) app_setup "$@" ;;
   verify) verify "$@" ;;
   -h | --help) usage ;;
   *)

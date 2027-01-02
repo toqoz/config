@@ -7,7 +7,7 @@
   {
     imports = [
       ../../darwin/deploy
-      ../../darwin/ghalet-macos
+      ./ghalet.nix
       ../../darwin/nix.nix
       ../../darwin/tailscaled.nix
     ];

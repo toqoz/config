@@ -17,7 +17,7 @@ in
   assertions = [
     {
       assertion = !(lib.elem config.system.primaryUser [ controller jobs ]);
-      message = "darwin/ghalet-macos: ${controller} and ${jobs} must be standard accounts, not system.primaryUser.";
+      message = "builder01: ${controller} and ${jobs} must be standard accounts, not system.primaryUser.";
     }
   ];
 

@@ -20,7 +20,7 @@ updates after that, see [Update](#update).
 
 Every host follows the same six steps below. The per-host sections after
 that cover what only some machines need.
-builder01 has its own order of steps, in [darwin/ghalet-macos/README.md](darwin/ghalet-macos/README.md).
+builder01 has its own order of steps, in [hosts/builder01/README.md](hosts/builder01/README.md).
 
 1. Install the Xcode Command Line Tools and wait for installation to finish. Homebrew's installer requires the CLT's git, so installing it first keeps the installer from adding it later and re-pointing `xcode-select`.
 
@@ -141,7 +141,7 @@ Do this once, on forge01's screen (Screen Sharing works).
 
 ### Set up deploys to builder01
 
-Do this once, on builder01's screen (Screen Sharing works). Follow [darwin/ghalet-macos/README.md](darwin/ghalet-macos/README.md)
+Do this once, on builder01's screen (Screen Sharing works). Follow [hosts/builder01/README.md](hosts/builder01/README.md)
 first; its `accounts` step creates the `deploy` account.
 
 1. Run `git pull --ff-only` and `nix run .#switch-builder01` from `steward` while `controller` is logged in.

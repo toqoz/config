@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-const script = fileURLToPath(new URL('../scripts/setup/builder01.sh', import.meta.url));
+const script = fileURLToPath(new URL('../hosts/builder01/setup.sh', import.meta.url));
 
 function withDir(fn: (dir: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'builder01-setup-'));
@@ -72,6 +72,29 @@ test('accounts leaves existing accounts and an existing secure token alone', () 
     assert.doesNotMatch(log, /-addUser/);
     assert.doesNotMatch(log, /-create/);
     assert.doesNotMatch(log, /secureTokenOn/);
+  });
+});
+
+test('app-setup registers the GitHub App from remilis and applies it', () => {
+  withDir((dir) => {
+    stub(dir, 'ssh', 'echo "ssh $*" >>"$STUB_DIR/calls"');
+
+    const result = run(dir, ['app-setup', 'OWNER/REPO']);
+    assert.equal(result.status, 0, result.stderr);
+    const log = calls(dir);
+    assert.match(log, /ssh -t -L 8765:127\.0\.0\.1:8765 controller@builder01 ghalet app setup --scope OWNER\/REPO --scale-set builder01-macos --listen 127\.0\.0\.1:8765 --no-browser/);
+    assert.match(log, /ssh controller@builder01 ghalet apply/);
+    assert.match(log, /ssh controller@builder01 ghalet status --fail-on-error/);
+  });
+});
+
+test('app-setup supports an organization runner group', () => {
+  withDir((dir) => {
+    stub(dir, 'ssh', 'echo "ssh $*" >>"$STUB_DIR/calls"');
+
+    const result = run(dir, ['app-setup', 'ORG', 'builder01-macos', 'builder01']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(calls(dir), /ghalet app setup --scope ORG --scale-set builder01-macos --listen 127\.0\.0\.1:8765 --no-browser --runner-group builder01/);
   });
 });
 

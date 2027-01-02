@@ -1,7 +1,7 @@
 # builder01 の GitHub Actions runner 運用
 
 `builder01` は、非公開リポジトリのCIで使うMac。[ghalet](https://redirect.github.com/Songmu/ghalet)をVMなしで動かす。
-Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす。
+Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で動かす。
 
 以下は、非公開リポジトリ `OWNER/REPO`（実際の名前に置き換える）とworkflowの
 `runs-on: builder01-macos` を使う例。organization単位で使う場合は `--scope ORG` と
@@ -43,7 +43,7 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 3. `steward` のターミナルでアカウントを作る。パスワードはどれも別のものにして1Passwordに入れる。
 
    ```sh
-   bash scripts/setup/builder01.sh accounts
+   bash hosts/builder01/setup.sh accounts
    ```
 
 4. Xcodeが必要なジョブを動かすなら、[ルートのREADME](../../README.md#set-up)のXcodeの手順に従う。
@@ -57,23 +57,22 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 7. Tailscaleのポリシーに `tag:builder` があることを確認してから、タグ付きで参加させる。
 
    ```sh
-   bash scripts/setup/builder01.sh tailscale
+   bash hosts/builder01/setup.sh tailscale
    ```
 
 8. System Settings → Privacy & Security → Full Disk Access に `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` を追加する。
-9. remilisから、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
+9. remilisのcheckoutで、ghaletにGitHub Appを登録する。表示されたURLをremilisのブラウザで開いて承認し、最後の確認に `y` で答える。
+   organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
 
    ```sh
-   ssh -t -L 8765:127.0.0.1:8765 controller@builder01 ghalet app setup --scope OWNER/REPO --scale-set builder01-macos --listen 127.0.0.1:8765 --no-browser
-   ssh controller@builder01 ghalet apply
-   ssh controller@builder01 ghalet status --fail-on-error
+   bash hosts/builder01/setup.sh app-setup OWNER/REPO
    ```
 
 10. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。
 11. builder01の `steward` で、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
 
     ```sh
-    bash scripts/setup/builder01.sh verify
+    bash hosts/builder01/setup.sh verify
     ```
 
 ## 更新
@@ -89,7 +88,7 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 その後はNixでは管理しない。直接編集して `ghalet apply` で反映する。
 
 - **並列数**: 既定は2。`capacity.maxRunners` と、targetの `scaling.maxRunners` を両方変える。
-- **ジョブで使うコマンド**: [default.nix](default.nix)の `environment.systemPackages` に足すと、ジョブのPATHに入る。
+- **ジョブで使うコマンド**: [ghalet.nix](ghalet.nix)の `environment.systemPackages` に足すと、ジョブのPATHに入る。
 - **キャッシュ**: `/Users/runner` の下は自動では消えない。容量が増えたら手で消す。
 
 ログは `/Users/controller/Library/Logs/ghalet.jsonl` にある。
