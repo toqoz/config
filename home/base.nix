@@ -55,6 +55,10 @@
     minimumReleaseAge: 4320
   '';
 
+  xdg.configFile."hunk/config.toml".text = ''
+    theme = "catppuccin-latte"
+  '';
+
   home.packages = with pkgs; [
     awscli2
     age
