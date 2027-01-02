@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-const script = fileURLToPath(new URL('../hosts/builder01/setup.sh', import.meta.url));
+const script = (name: string) => fileURLToPath(new URL(`../scripts/setup/${name}`, import.meta.url));
 
 function withDir(fn: (dir: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'builder01-setup-'));
@@ -23,8 +23,8 @@ function stub(dir: string, name: string, body: string) {
   chmodSync(path, 0o755);
 }
 
-function run(dir: string, args: string[], env: Record<string, string> = {}) {
-  return spawnSync('bash', [script, ...args], {
+function run(dir: string, name: string, args: string[], env: Record<string, string> = {}) {
+  return spawnSync('bash', [script(name), ...args], {
     encoding: 'utf8',
     env: {
       PATH: `${dir}:/usr/bin:/bin`,
@@ -46,7 +46,7 @@ test('accounts creates missing accounts, hides runner/deploy, and grants control
     stub(dir, 'dscl', 'echo "dscl $*" >>"$STUB_DIR/calls"\ncase "$*" in *" -read "*) exit 1 ;; esac');
     stub(dir, 'fdesetup', 'echo "fdesetup $*" >>"$STUB_DIR/calls"');
 
-    const result = run(dir, ['accounts']);
+    const result = run(dir, 'builder01-accounts.sh', []);
     assert.equal(result.status, 0, result.stderr);
     const log = calls(dir);
     assert.match(log, /sudo sysadminctl -addUser controller -fullName GitHub Actions controller -password - -adminUser steward -adminPassword -/);
@@ -66,7 +66,7 @@ test('accounts leaves existing accounts and an existing secure token alone', () 
     stub(dir, 'dscl', 'exit 0');
     stub(dir, 'fdesetup', 'echo "controller,1234-5678"');
 
-    const result = run(dir, ['accounts']);
+    const result = run(dir, 'builder01-accounts.sh', []);
     assert.equal(result.status, 0, result.stderr);
     const log = calls(dir);
     assert.doesNotMatch(log, /-addUser/);
@@ -79,7 +79,7 @@ test('app-setup registers the GitHub App from remilis and applies it', () => {
   withDir((dir) => {
     stub(dir, 'ssh', 'echo "ssh $*" >>"$STUB_DIR/calls"');
 
-    const result = run(dir, ['app-setup', 'OWNER/REPO']);
+    const result = run(dir, 'builder01-app-setup.sh', ['OWNER/REPO']);
     assert.equal(result.status, 0, result.stderr);
     const log = calls(dir);
     assert.match(log, /ssh -t -L 8765:127\.0\.0\.1:8765 controller@builder01 ghalet app setup --scope OWNER\/REPO --scale-set builder01-macos --listen 127\.0\.0\.1:8765 --no-browser/);
@@ -92,7 +92,7 @@ test('app-setup supports an organization runner group', () => {
   withDir((dir) => {
     stub(dir, 'ssh', 'echo "ssh $*" >>"$STUB_DIR/calls"');
 
-    const result = run(dir, ['app-setup', 'ORG', 'builder01-macos', 'builder01']);
+    const result = run(dir, 'builder01-app-setup.sh', ['ORG', 'builder01-macos', 'builder01']);
     assert.equal(result.status, 0, result.stderr);
     assert.match(calls(dir), /ghalet app setup --scope ORG --scale-set builder01-macos --listen 127\.0\.0\.1:8765 --no-browser --runner-group builder01/);
   });
@@ -103,7 +103,7 @@ test('tailscale joins with the builder tag', () => {
     stub(dir, 'sudo', 'echo "sudo $*" >>"$STUB_DIR/calls"\nexec "$@"');
     stub(dir, 'tailscale', 'echo "tailscale $*" >>"$STUB_DIR/calls"');
 
-    const result = run(dir, ['tailscale']);
+    const result = run(dir, 'builder01-tailscale.sh', []);
     assert.equal(result.status, 0, result.stderr);
     assert.match(calls(dir), /tailscale up --ssh --operator=steward --advertise-tags=tag:builder/);
   });
@@ -112,13 +112,13 @@ test('tailscale joins with the builder tag', () => {
 test('verify passes when every check is denied and fails when one succeeds', () => {
   withDir((dir) => {
     stub(dir, 'sudo', 'echo "sudo $*" >>"$STUB_DIR/calls"\nexit 1');
-    const denied = run(dir, ['verify']);
+    const denied = run(dir, 'builder01-verify.sh', []);
     assert.equal(denied.status, 0, denied.stderr);
     assert.match(denied.stdout, /runner cannot: ssh as deploy/);
     assert.match(denied.stdout, /runner cannot: use sudo/);
 
     stub(dir, 'sudo', 'case "$*" in *"sudo -n true"*) exit 0 ;; *) exit 1 ;; esac');
-    const leaked = run(dir, ['verify']);
+    const leaked = run(dir, 'builder01-verify.sh', []);
     assert.equal(leaked.status, 1);
     assert.match(leaked.stderr, /runner could: use sudo/);
   });
