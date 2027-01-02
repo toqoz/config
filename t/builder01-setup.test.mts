@@ -113,7 +113,7 @@ test('runner-tools installs rustup into the runner home and links proxies', () =
     const result = run(dir, 'runner-tools.sh', []);
     assert.equal(result.status, 0, result.stderr);
     const log = calls(dir);
-    assert.match(log, /curl .*rustup\/archive\/1\.29\.4\/aarch64-apple-darwin\/rustup-init/);
+    assert.match(log, /curl .* -o \/tmp\/builder01-rustup\.[^ ]+\/rustup-init .*rustup\/archive\/1\.29\.4\/aarch64-apple-darwin\/rustup-init/);
     assert.match(log, /shasum -a 256 -c -/);
     assert.match(log, /sudo -u runner env HOME=\/Users\/runner CARGO_HOME=\/Users\/runner\/\.cargo RUSTUP_HOME=\/Users\/runner\/\.rustup .*rustup-init -y --no-modify-path --profile default --default-toolchain stable/);
     assert.match(log, /sudo ln -sfn \/Users\/runner\/\.cargo\/bin\/cargo \/usr\/local\/bin\/cargo/);

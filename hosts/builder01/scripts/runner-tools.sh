@@ -18,7 +18,8 @@ if [ "$installed" = "$rustup_version" ]; then
   step "rustup $rustup_version already installed"
 else
   step "installing rustup $rustup_version for $runner"
-  work=$(mktemp -d)
+  # Not in the steward's per-user temp directory, which runner cannot enter.
+  work=$(mktemp -d /tmp/builder01-rustup.XXXXXX)
   trap 'rm -rf "$work"' EXIT
   chmod 0755 "$work"
   curl --fail --location --retry 3 -o "$work/rustup-init" \
