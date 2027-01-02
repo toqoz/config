@@ -139,6 +139,23 @@ Do this once, on forge01's screen (Screen Sharing works).
    sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
    ```
 
+### Set up deploys to builder01
+
+Do this once, on builder01's screen (Screen Sharing works). Follow [darwin/ghalet-macos/README.md](darwin/ghalet-macos/README.md)
+first; its `accounts` step creates the `deploy` account.
+
+1. Run `git pull --ff-only` and `nix run .#switch-builder01` from `steward` while `controller` is logged in.
+2. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
+   Press Cmd+Shift+G and choose `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy`.
+   macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
+3. In the Tailscale policy, allow SSH from your own devices to builder01 as `deploy`, but not from builder01.
+4. Check that each of these fails in a terminal on builder01 as `steward`. If one succeeds, the deploy account or passwordless kickstart is reachable without the intended authentication.
+
+   ```sh
+   ssh deploy@builder01 true
+   sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
+   ```
+
 ## Update
 
 Routine operations once a machine is set up. Day to day, work happens on

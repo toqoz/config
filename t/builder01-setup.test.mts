@@ -49,7 +49,7 @@ test('accounts creates missing accounts, hides runner/deploy, and grants control
     const result = run(dir, ['accounts']);
     assert.equal(result.status, 0, result.stderr);
     const log = calls(dir);
-    assert.match(log, /sudo sysadminctl -addUser controller -fullName ghalet -password - -adminUser steward -adminPassword -/);
+    assert.match(log, /sudo sysadminctl -addUser controller -fullName GitHub Actions controller -password - -adminUser steward -adminPassword -/);
     assert.match(log, /sudo sysadminctl -addUser runner -fullName GitHub Actions runner -password -/);
     assert.match(log, /sudo sysadminctl -addUser deploy -fullName Nix deploy -home \/var\/empty -shell \/bin\/sh -password -/);
     assert.match(log, /sudo dscl \. -create \/Users\/runner IsHidden 1/);

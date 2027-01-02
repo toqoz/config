@@ -43,7 +43,7 @@ has_secure_token() {
 }
 
 accounts() {
-  create_user controller -fullName "ghalet" -password - -adminUser steward -adminPassword -
+  create_user controller -fullName "GitHub Actions controller" -password - -adminUser steward -adminPassword -
   create_user runner -fullName "GitHub Actions runner" -password -
   create_user deploy -fullName "Nix deploy" -home /var/empty -shell /bin/sh -password -
 
