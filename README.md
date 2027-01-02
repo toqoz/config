@@ -275,6 +275,7 @@ Updating `flake.lock` does not update local package pins.
 | `disko` | [nix-community/disko](https://github.com/nix-community/disko), disk layout for harbor01 |
 | `lanzaboote` | [nix-community/lanzaboote](https://github.com/nix-community/lanzaboote), Secure Boot for harbor01, release tag |
 | `llm-agents` | [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) |
+| `hunk` | [modem-dev/hunk](https://github.com/modem-dev/hunk), release tag with browser review assets |
 | `agent-skills` | [Kyure-A/agent-skills-nix](https://github.com/Kyure-A/agent-skills-nix), skill deployment module |
 | `android-nixpkgs` | [tadfisher/android-nixpkgs](https://github.com/tadfisher/android-nixpkgs), `stable` |
 

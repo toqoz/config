@@ -1,4 +1,4 @@
-{ pkgs, llm-agents, ... }:
+{ pkgs, llm-agents, hunk, ... }:
 {
   imports = [
     ./agents/agent-skills
@@ -70,7 +70,7 @@
     ripgrep
     fd
     git-wt
-    hunk
+    hunk.packages.${pkgs.stdenv.hostPlatform.system}.default
     # Generates .xcodeproj from a project spec; Xcode comes from darwin/apps.
     xcodegen
     openssh

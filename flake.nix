@@ -31,6 +31,10 @@
       url = "github:numtide/llm-agents.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    hunk = {
+      url = "github:modem-dev/hunk/v0.26.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     agent-skills = {
       url = "github:Kyure-A/agent-skills-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -64,6 +68,7 @@
       disko,
       lanzaboote,
       llm-agents,
+      hunk,
       agent-skills,
       anthropic-skills,
       t3-pstack,
@@ -233,6 +238,7 @@
             home-manager.extraSpecialArgs = {
               inherit hostName;
               inherit llm-agents;
+              inherit hunk;
               inherit anthropic-skills;
               inherit t3-pstack;
               inherit vercel-agent-browser;
