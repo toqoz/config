@@ -40,6 +40,7 @@ Add shared tools through `home/dev.nix`; keep host-specific additions in the hos
 | Tailnet policy and settings | `tailnet/` (`nix run .#tailnet-validate|plan|apply`) |
 | quota collectors on remilis and forge01 | `home/quota-dashboard/` |
 | Shared host, port, and object-storage facts | `vars/default.nix` |
+| Weekly flake.lock and local package update job on remilis | `home/update-inputs/` |
 | harbor01 GitHub gateway policy (accounts, rules) | `hosts/harbor01/clawpatrol/gateway.hcl`, with a case in `checks/harbor01-clawpatrol.nix` (module: `nixos/clawpatrol/`) |
 | gh and git wrappers that use the gateway (remilis, forge01) | `home/github-gateway/` |
 | forge01 on-demand deploy job (launchd, `deploy` account, Full Disk Access launcher) | `darwin/deploy/` (scripts: `scripts/nix-deploy-run.sh`, `scripts/deploy-darwin.sh`) |

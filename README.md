@@ -335,6 +335,10 @@ Some updates require work outside this repository:
 
 Update pins in the linked definitions, then build, check, and switch.
 Unless noted below, these packages have no configured app self-update path.
+A weekly launchd job on remilis runs `nix flake update` and
+`scripts/update-packages.mts`, then opens a pull request through the gateway.
+The package updater handles the npm packages and `clawpatrol` after a 48-hour
+cooldown; other pins stay manual.
 
 | Package | Definition |
 | ------- | ---------- |

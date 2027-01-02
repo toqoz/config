@@ -56,6 +56,7 @@
       ../../home/packages.nix
       ../../home/quota-dashboard
       ../../home/t3code.nix
+      ../../home/update-inputs
       ../../home/vscode-family
       ../../home/zed
     ];
@@ -69,6 +70,7 @@
 
     # Both hosts run the server the same way; this one also runs the desktop
     # app, which attaches to the local server instead of starting its own.
+    my.updateInputs.enable = true;
     my.t3code.enable = true;
     my.t3code.desktop.enable = true;
     my.t3code.server.servePort = 3373;
