@@ -148,8 +148,8 @@ first; its `accounts` step creates the `deploy` account.
 2. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
    Press Cmd+Shift+G and choose `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy`.
    macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
-3. In the Tailscale policy, allow SSH from your own devices to builder01 as `deploy`, but not from builder01.
-4. Check that each of these fails in a terminal on builder01 as `steward`. If one succeeds, the deploy account or passwordless kickstart is reachable without the intended authentication.
+3. In the Tailscale policy, allow Tailscale SSH from your own devices to builder01 as `deploy`, but not from builder01. macOS Remote Login stays off.
+4. Check through Tailscale SSH that each of these fails on builder01 as `steward`. If one succeeds, the deploy account or passwordless kickstart is reachable without the intended authentication.
 
    ```sh
    ssh deploy@builder01 true

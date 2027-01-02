@@ -20,7 +20,7 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 
 - **FileVaultを有効にする。** 再起動や停電のあとは、画面でログインするまでジョブもTailscaleも動かない。
   FileVaultの画面で `controller` を選んでログインすれば、ディスクの解除とログインが一度で済み、ghaletも起動する。
-- **macOSの「リモートログイン」は有効にしない。** 画面共有とTailscale SSHだけを使う。
+- **macOSの「リモートログイン」は有効にしない。** Nix設定でも `services.openssh.enable = false` にしており、macOSのsshdは使わない。操作は画面共有とTailscale SSHだけを使う。以下の `ssh` コマンドはすべてTailscale SSH経由。
 - **Tailscaleは `tag:builder` で参加させる。** タグなしで参加させると自分の端末として扱われ、ジョブからtailnet全体に届く。
 - **信頼する非公開リポジトリのworkflowだけを動かす。** ジョブ同士は分かれていない。
 - **`actions/setup-python` は使えない。** Apple Silicon用のPythonをsudoで入れるため、`astral-sh/setup-uv` などを使う。
