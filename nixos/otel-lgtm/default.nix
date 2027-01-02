@@ -18,7 +18,7 @@ in
 
     image = mkOption {
       type = types.str;
-      default = "grafana/otel-lgtm:0.41.0";
+      default = "docker.io/grafana/otel-lgtm:0.41.0";
       description = "Pinned image tag; `latest` is intentionally not used.";
     };
 

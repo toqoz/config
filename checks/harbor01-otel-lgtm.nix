@@ -12,6 +12,7 @@ in
 assert lib.assertMsg (
   harbor01.virtualisation.oci-containers.backend == "podman"
   && container.image == cfg.image
+  && lib.hasPrefix "docker.io/" container.image
   && !(lib.hasSuffix ":latest" container.image)
   && lib.elem "127.0.0.1:${toString cfg.grafanaPort}:3000" container.ports
   && lib.elem "127.0.0.1:${toString cfg.prometheusPort}:9090" container.ports
