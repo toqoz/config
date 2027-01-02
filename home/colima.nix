@@ -1,4 +1,4 @@
-# Docker on both Macs: Colima runs Docker Engine in a Linux VM, and the docker
+# Docker on remilis: Colima runs Docker Engine in a Linux VM, and the docker
 # CLI comes from Nix. There is no app in /Applications, so a switch never needs
 # a password or App Management access to update it.
 { config, lib, pkgs, ... }:

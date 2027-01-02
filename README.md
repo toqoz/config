@@ -207,7 +207,7 @@ Background: [docs/decisions/006-forge01-launchd-deploy.md](docs/decisions/006-fo
 
 ## Run containers
 
-`docker`, `docker compose`, and `docker buildx` work on remilis and forge01. [Colima](home/colima.nix) runs Docker Engine in a VM that starts at login.
+`docker`, `docker compose`, and `docker buildx` work on remilis. [Colima](home/colima.nix) runs Docker Engine in a VM that starts at login.
 
 - Containers can bind-mount only the home directory and `/nix/store`. Any other host path appears empty.
 - A VM keeps the size it started with. After changing its CPUs or memory, or if it hangs, restart it. This stops the containers; those with a restart policy come back.

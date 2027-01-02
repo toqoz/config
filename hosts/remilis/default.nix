@@ -46,6 +46,7 @@
   {
     imports = [
       ../../home/dev.nix
+      ../../home/colima.nix
       ../../home/agents/claude-code
       ../../home/agents/mcp.nix
       ../../home/karabiner

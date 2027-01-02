@@ -27,7 +27,7 @@ Add shared tools through `home/dev.nix`; keep host-specific additions in the hos
 | ras01 git identities (sops contexts) | `nixos/git-identities/`, enabled in `hosts/ras01/system.nix` |
 | Neovim packages, LSPs, extra tools | `home/neovim/default.nix` |
 | Shared CLI tools / remilis-only CLI tools | `home/dev.nix` / `home/packages.nix` |
-| Docker on remilis and forge01 (Colima VM, docker CLI) | `home/colima.nix`, sizes in `hosts/remilis/default.nix` |
+| Docker on remilis (Colima VM, docker CLI) | `home/colima.nix`, sizes in `hosts/remilis/default.nix` |
 | Claude Code settings and permissions | `home/agents/claude-code/` |
 | Shared MCP server definitions | `home/agents/mcp.nix`, imported only by remilis |
 | Codex settings, instructions, rules | `home/agents/codex/` |

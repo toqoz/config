@@ -250,19 +250,18 @@ assert lib.assertMsg (
   && lib.all sameVariable [ "ANDROID_HOME" "ANDROID_SDK_ROOT" "ANDROID_NDK_HOME" ]
 ) "forge01 must share the Android SDK, emulator, system image, and paths with remilis";
 assert lib.assertMsg (
-  lib.all (home:
-    let
-      colima = home.services.colima.profiles.default;
-      shared = map (mount: mount.location) colima.settings.mounts;
-    in
-    colima.isService
-    && colima.settings.runtime == "docker"
-    && lib.elem home.home.homeDirectory shared
-    && lib.elem "/nix/store" shared
-    && home.home.sessionVariables.DOCKER_HOST == "unix://${home.home.homeDirectory}/.colima/default/docker.sock"
-  ) [ forgeHome remilisHome ]
+  let
+    colima = remilisHome.services.colima.profiles.default;
+    shared = map (mount: mount.location) colima.settings.mounts;
+  in
+  colima.isService
+  && colima.settings.runtime == "docker"
+  && lib.elem remilisHome.home.homeDirectory shared
+  && lib.elem "/nix/store" shared
+  && remilisHome.home.sessionVariables.DOCKER_HOST == "unix://${remilisHome.home.homeDirectory}/.colima/default/docker.sock"
+  && !(forgeHome.launchd.agents ? colima-default)
   && lib.all (host: !(lib.elem "orbstack" (map (cask: cask.name) host.homebrew.casks))) [ forge remilis ]
-) "both hosts must run Docker in Colima, with the home directory and the Nix store available to containers";
+) "remilis must run Docker in Colima, with the home directory and the Nix store available to containers, and forge01 must not run Colima";
 assert lib.assertMsg (!forge.services.aerospace.enable && !forge.system.keyboard.enableKeyMapping)
   "forge01 must not enable Aerospace or keyboard remapping";
 assert lib.assertMsg (
