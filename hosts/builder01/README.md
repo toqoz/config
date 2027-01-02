@@ -43,7 +43,7 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
 3. `steward` のターミナルでアカウントを作る。パスワードはどれも別のものにして1Passwordに入れる。
 
    ```sh
-   bash scripts/setup/builder01-accounts.sh
+   bash hosts/builder01/scripts/accounts.sh
    ```
 
 4. Xcodeが必要なジョブを動かすなら、[ルートのREADME](../../README.md#set-up)のXcodeの手順に従う。
@@ -57,7 +57,7 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
 7. Tailscaleのポリシーに `tag:builder` があることを確認してから、タグ付きで参加させる。
 
    ```sh
-   bash scripts/setup/builder01-tailscale.sh
+   bash hosts/builder01/scripts/tailscale.sh
    ```
 
 8. System Settings → Privacy & Security → Full Disk Access に `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` を追加する。
@@ -65,14 +65,14 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
    organization単位で使う場合は `OWNER/REPO` の代わりに `ORG`、必要ならrunner group名も渡す。
 
    ```sh
-   bash scripts/setup/builder01-app-setup.sh OWNER/REPO
+   bash hosts/builder01/scripts/app-setup.sh OWNER/REPO
    ```
 
 10. `runs-on: builder01-macos` のworkflowを1件動かし、完了することを確認する。
 11. builder01の `steward` で、runner から `deploy` への SSH、ras01、sudo、ghalet の認証情報のどれも届かないことを確認する。
 
     ```sh
-    bash scripts/setup/builder01-verify.sh
+    bash hosts/builder01/scripts/verify.sh
     ```
 
 ## 更新
