@@ -17,16 +17,13 @@ and apps.
 One-time work to bring a new machine under this configuration. For routine
 updates after that, see [Update](#update).
 
-Every host follows the same five steps below. The per-host sections after
+Every host follows the same six steps below. The per-host sections after
 that cover what only some machines need.
 
-1. Install Xcode from the App Store (Apple ID sign-in required) and wait for installation to finish, then accept its license and download the iOS platform. A full Xcode install also provides the Command Line Tools, so `xcode-select --install` is not needed. Xcode is deliberately managed by hand; see [docs/decisions/010-manual-xcode-install.md](docs/decisions/010-manual-xcode-install.md).
+1. Install the Xcode Command Line Tools and wait for installation to finish. Homebrew's installer requires the CLT's git, so installing it first keeps the installer from adding it later and re-pointing `xcode-select`.
 
    ```sh
-   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-   sudo xcodebuild -license accept
-   sudo xcodebuild -runFirstLaunch
-   xcodebuild -downloadPlatform iOS
+   xcode-select --install
    ```
 
 2. Install [Homebrew](https://brew.sh/) into `/opt/homebrew`.
@@ -36,7 +33,16 @@ that cover what only some machines need.
    eval "$(/opt/homebrew/bin/brew shellenv)"
    ```
 
-3. Install Nix with the [NixOS community installer](https://github.com/NixOS/nix-installer).
+3. Install Xcode from the App Store (Apple ID sign-in required) and wait for installation to finish, then select it, accept its license, and download the iOS platform. Xcode is deliberately managed by hand; see [docs/decisions/010-manual-xcode-install.md](docs/decisions/010-manual-xcode-install.md).
+
+   ```sh
+   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+   sudo xcodebuild -license accept
+   sudo xcodebuild -runFirstLaunch
+   xcodebuild -downloadPlatform iOS
+   ```
+
+4. Install Nix with the [NixOS community installer](https://github.com/NixOS/nix-installer).
 
    ```sh
    curl -sSfL https://artifacts.nixos.org/nix-installer | sh -s -- install --enable-flakes
@@ -44,9 +50,9 @@ that cover what only some machines need.
 
    Open a new terminal before continuing.
 
-   Keep the installer's `!include nix.custom.conf` directive in `/etc/nix/nix.conf`.
+   The installer adds `!include nix.custom.conf` to `/etc/nix/nix.conf` by default. Do not remove it; this repository's Nix settings are loaded through that include.
 
-4. Clone this repository to this exact path. Activation links tool configurations (zed, rex, starship, and others) straight into the checkout with out-of-store symlinks, so edits apply without a rebuild. Running `switch-<host>` from a remote flake reference works but leaves those symlinks dangling, so always clone first.
+5. Clone this repository to this exact path. Activation links tool configurations (zed, rex, starship, and others) straight into the checkout with out-of-store symlinks, so edits apply without a rebuild. Running `switch-<host>` from a remote flake reference works but leaves those symlinks dangling, so always clone first.
 
    ```sh
    mkdir -p "$HOME/src/github.com/ToQoz"
@@ -54,7 +60,7 @@ that cover what only some machines need.
    cd "$HOME/src/github.com/ToQoz/config"
    ```
 
-5. Back up existing Git, shell, Codex, and skill configuration, then run this Mac's switch app from the integrated `main` checkout, not a worktree. Activation synchronizes skill directories and replaces Codex settings while preserving its `projects` table. **Homebrew activation uninstalls formulae and casks not selected by this host.**
+6. Back up existing Git, shell, Codex, and skill configuration, then run this Mac's switch app from the integrated `main` checkout, not a worktree. Activation synchronizes skill directories and replaces Codex settings while preserving its `projects` table. **Homebrew activation uninstalls formulae and casks not selected by this host.**
 
    | Host | Build without activation | Build and apply |
    | ---- | ------------------------ | --------------- |

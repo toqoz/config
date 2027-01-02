@@ -30,4 +30,4 @@ Xcode はこのリポジトリで管理しない。Set up の前提条件とし�
 ## 採用しなかった案
 
 - **activation スクリプトに `xcodebuild -license check` のガードを入れる**: 初回 1 回きりの手順のために nix 側に分岐と失敗パスを持ち込む複雑さに見合わない。
-- **CLT は `xcode-select --install`、Xcode は別途手動**: 2 つの手順を並べるより、フル Xcode 1 本に絞るほうがシンプル。CLT 単独が必要な場面はこのリポジトリにはない。
+- **CLT は `xcode-select --install`、Xcode は別途手動**: 当初は 2 つの手順を並べるよりフル Xcode 1 本に絞るほうがシンプルと考えて却下した。しかし Homebrew のインストーラはフル Xcode があっても CLT の git がなければ CLT を追加インストールし、その際に `xcode-select` の指し先を CLT に書き換えることが分かった。指し先の切り替えを 1 回にするため、2027-01-02 に「CLT → Homebrew → Xcode」の順へ並べ替えた（Xcode を手動管理にする決定自体は変わらない）。
