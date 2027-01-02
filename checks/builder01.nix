@@ -2,7 +2,7 @@
 # Jobs run as `runner` and execute whatever their dependencies contain.
 { pkgs, lib, runner }:
 let
-  controller = "worker";
+  controller = "controller";
   jobs = "runner";
   agent = runner.home-manager.users.${controller}.launchd.agents.ghalet;
   sudoRules = lib.filter (lib.hasInfix "NOPASSWD")
@@ -26,7 +26,7 @@ assert lib.assertMsg (runner.sops.secrets == { } && runner.sops.templates == { }
 assert lib.assertMsg (!runner.homebrew.enable)
   "builder01: a switch must not upgrade or remove tools that jobs use";
 assert lib.assertMsg
-  (agent.enable && agent.domain == "gui" && lib.attrNames runner.home-manager.users == [ "admin" controller ])
+  (agent.enable && agent.domain == "gui" && lib.attrNames runner.home-manager.users == [ controller "steward" ])
   "builder01: ghalet must run in the login session of ${controller}";
 # launchd kills ghalet at this limit, so it must outlast the 10-minute drain.
 assert lib.assertMsg (agent.config.ExitTimeOut > 600)

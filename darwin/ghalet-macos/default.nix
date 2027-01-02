@@ -1,13 +1,13 @@
 # GitHub Actions runners directly on this Mac for a private repository's CI.
 # The Linux runner on forge01 is a VM and lives in darwin/ghalet.
 #
-# ghalet runs as `worker` and starts each job as `runner`. Both are standard
+# ghalet runs as `controller` and starts each job as `runner`. Both are standard
 # accounts, so jobs have no sudo, do not control tailscaled, and cannot read
 # ghalet's GitHub App key. Jobs do share `runner` with each other: allow only
 # trusted private repositories. Setup and operations: ./README.md
 { config, lib, pkgs, ... }:
 let
-  controller = "worker";
+  controller = "controller";
   jobs = "runner"; # Also in config.yaml.
   home = "/Users/${controller}";
   ghalet = pkgs.callPackage ../../packages/ghalet.nix { };

@@ -1,7 +1,7 @@
 # Mac that only runs GitHub Actions jobs. It skips darwin/base.nix: no GUI apps,
 # Homebrew packages, coding agents, or secrets belong here.
 {
-  username = "admin";
+  username = "steward";
 
   darwinModule = { ... }:
   {

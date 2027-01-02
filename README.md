@@ -9,7 +9,7 @@ and apps.
 | ---- | ------ | ------- | ------- |
 | remilis | aarch64-darwin | toqoz | Development and desktop |
 | forge01 | aarch64-darwin | agent | Development subset |
-| builder01 | aarch64-darwin | admin | GitHub Actions runner for a private repository |
+| builder01 | aarch64-darwin | steward | GitHub Actions runner for a private repository |
 | ras01 | aarch64-linux | nixos | Raspberry Pi 3B running object storage |
 | harbor01 | x86_64-linux | nixos | GMKtec G3S with an encrypted disk, running the GitHub gateway |
 
@@ -150,7 +150,7 @@ remilis: commit integrated changes, push, then run the host's deploy app.
 | `switch-<host>` | The target Mac | This checkout, with sudo | First activations and the changes listed below |
 | `deploy-remilis` | remilis | GitHub's `main`, as root under launchd, started with sudo | Routine remilis updates |
 | `deploy-forge01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine forge01 updates |
-| `deploy-builder01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine builder01 updates, while `worker` is logged in |
+| `deploy-builder01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine builder01 updates, while `controller` is logged in |
 
 For a routine update, push integrated changes, then run the host's deploy app from that host:
 
