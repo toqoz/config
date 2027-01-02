@@ -26,26 +26,32 @@ that cover what only some machines need.
    xcode-select --install
    ```
 
-2. Install [Homebrew](https://brew.sh/) into `/opt/homebrew`.
+2. Clone this repository to this exact path. Activation links tool configurations (zed, rex, starship, and others) straight into the checkout with out-of-store symlinks, so edits apply without a rebuild. Running `switch-<host>` from a remote flake reference works but leaves those symlinks dangling, so always clone first.
 
    ```sh
-   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-   eval "$(/opt/homebrew/bin/brew shellenv)"
+   mkdir -p "$HOME/src/github.com/toqoz"
+   git clone https://github.com/toqoz/config.git "$HOME/src/github.com/toqoz/config"
+   cd "$HOME/src/github.com/toqoz/config"
    ```
 
-3. Install Xcode from the App Store (Apple ID sign-in required) and wait for installation to finish, then select it, accept its license, and download the iOS platform. Xcode is deliberately managed by hand; see [docs/decisions/010-manual-xcode-install.md](docs/decisions/010-manual-xcode-install.md).
+3. Install [Homebrew](https://brew.sh/) into `/opt/homebrew`.
 
    ```sh
-   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-   sudo xcodebuild -license accept
-   sudo xcodebuild -runFirstLaunch
-   xcodebuild -downloadPlatform iOS
+   bash scripts/setup/homebrew.sh
    ```
 
-4. Install Nix with the [NixOS community installer](https://github.com/NixOS/nix-installer).
+4. Install Xcode from the App Store (Apple ID sign-in required) and wait for installation to finish, then select it, accept its license, and download the iOS platform. Xcode is deliberately managed by hand; see [docs/decisions/010-manual-xcode-install.md](docs/decisions/010-manual-xcode-install.md).
 
    ```sh
-   curl -sSfL https://artifacts.nixos.org/nix-installer | sh -s -- install --enable-flakes
+   bash scripts/setup/xcode.sh
+   ```
+
+   The script opens the App Store when Xcode is missing. Install Xcode, open it once, then rerun the script to finish the command-line setup.
+
+5. Install Nix with the [NixOS community installer](https://github.com/NixOS/nix-installer).
+
+   ```sh
+   bash scripts/setup/nix.sh
    ```
 
    Open a new terminal before running `nix`, or load the installer's environment in the current shell:
@@ -56,14 +62,6 @@ that cover what only some machines need.
 
    > [!IMPORTANT]
    > The installer adds `!include nix.custom.conf` to `/etc/nix/nix.conf` by default. Do not remove it; this repository's Nix settings are loaded through that include.
-
-5. Clone this repository to this exact path. Activation links tool configurations (zed, rex, starship, and others) straight into the checkout with out-of-store symlinks, so edits apply without a rebuild. Running `switch-<host>` from a remote flake reference works but leaves those symlinks dangling, so always clone first.
-
-   ```sh
-   mkdir -p "$HOME/src/github.com/toqoz"
-   git clone https://github.com/toqoz/config.git "$HOME/src/github.com/toqoz/config"
-   cd "$HOME/src/github.com/toqoz/config"
-   ```
 
 6. Back up existing Git, shell, Codex, and skill configuration, then run this Mac's switch app from the integrated `main` checkout, not a worktree. Activation synchronizes skill directories and replaces Codex settings while preserving its `projects` table. **Homebrew activation uninstalls formulae and casks not selected by this host.**
 

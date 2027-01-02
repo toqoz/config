@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2027-01-02
-- 関連: README の Set up 手順 1
+- 関連: README の Set up 手順 4
 
 ## Context
 
