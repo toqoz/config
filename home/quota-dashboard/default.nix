@@ -4,6 +4,7 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.my.quotaDashboard;
+  vars = import ../../vars;
   stateDir = "${config.xdg.stateHome}/quota-dashboard";
 in
 {
@@ -17,7 +18,7 @@ in
 
     endpoint = lib.mkOption {
       type = lib.types.str;
-      default = "http://harbor01:43180/v1/metrics";
+      default = "http://${vars.otelLgtm.host}:${toString vars.otelLgtm.otlpHttpPort}/v1/metrics";
       description = "OTLP/HTTP metrics endpoint the collector posts to.";
     };
 

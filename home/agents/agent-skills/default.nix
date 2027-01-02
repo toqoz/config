@@ -1,5 +1,6 @@
 { lib, pkgs, hostName, vercel-agent-browser, t3-pstack, ... }:
 let
+  vars = import ../../../vars;
   modern-web-guidance = pkgs.callPackage ../../../packages/modern-web-guidance.nix { };
   modernWebGuidanceBin = "${modern-web-guidance}/bin/modern-web-guidance";
   injectAfterFrontmatter = note: content:
@@ -66,7 +67,7 @@ in
   home.file.".config/versitygw/config".text = ''
     [profile ${hostName}]
     region = us-east-1
-    endpoint_url = http://ras01:7070
+    endpoint_url = http://${vars.hosts.ras01}:${toString vars.objectStorage.s3Port}
   '';
 
   programs.agent-skills = {
