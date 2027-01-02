@@ -13,6 +13,8 @@
     ];
 
     nixpkgs.hostPlatform = "aarch64-darwin";
+    # Remote Login stays off; use Screen Sharing and Tailscale SSH.
+    services.openssh.enable = false;
     system.stateVersion = 6;
 
     networking = {

@@ -25,6 +25,8 @@ assert lib.assertMsg (runner.sops.secrets == { } && runner.sops.templates == { }
   "builder01: secrets must not be deployed to a machine that runs jobs";
 assert lib.assertMsg (!runner.homebrew.enable)
   "builder01: a switch must not upgrade or remove tools that jobs use";
+assert lib.assertMsg (runner.services.openssh.enable == false)
+  "builder01: macOS Remote Login must stay off; use Screen Sharing and Tailscale SSH";
 assert lib.assertMsg
   (agent.enable && agent.domain == "gui" && lib.attrNames runner.home-manager.users == [ controller "steward" ])
   "builder01: ghalet must run in the login session of ${controller}";

@@ -17,9 +17,11 @@ Linuxのジョブは引き続き[forge01のVM](../ghalet/README.md)で動かす�
 FileVaultは有効にする。**再起動や停電のあとは、画面でログインするまでジョブもTailscaleも動かない。**
 FileVaultの画面で `controller` を選んでログインすれば、ディスクの解除とログインが一度で済み、ghaletも起動する。
 
+macOSの「リモートログイン」は有効にしない。画面共有とTailscale SSHだけを使う。
+
 ## 守られるもの、守られないもの
 
-- **tailnetには出られない。** Tailscaleのポリシーで、`tag:runner` からの接続を1つも許可していない。
+- **tailnetには出られない。** Tailscaleのポリシーで、`tag:builder` からの接続を1つも許可していない。
 - **rootにはなれない。** ジョブを動かす `runner` は管理者ではなく、Tailscaleの設定も変えられない。
 - **ghaletのGitHub Appの鍵は読めない。** 鍵は `controller` が持つ。`controller` が `runner` に対してできるのは、ジョブの起動と停止、後片付けだけ。
 - **家のLANには出られる。** 止めるなら、ルーターで別のネットワークに分ける。
@@ -69,11 +71,11 @@ FileVaultの画面で `controller` を選んでログインすれば、ディス
    nix run .#switch-builder01
    ```
 
-7. Tailscaleのポリシーに `tag:runner` があることを確認してから、タグ付きで参加させる。
+7. Tailscaleのポリシーに `tag:builder` があることを確認してから、タグ付きで参加させる。
    **タグなしで参加させない。** 自分の端末として扱われ、ジョブからtailnet全体に届いてしまう。
 
    ```sh
-   sudo tailscale up --ssh --operator=steward --advertise-tags=tag:runner
+   sudo tailscale up --ssh --operator=steward --advertise-tags=tag:builder
    ```
 
 8. System Settings → Privacy & Security → Full Disk Access に `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy` を追加する。
