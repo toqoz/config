@@ -48,6 +48,7 @@
       ../../home/base.nix
       ../../home/agents/claude-code
       ../../home/agents/mcp.nix
+      ../../home/deepseek-harness/token.nix
       ../../home/karabiner
       ../../home/less.nix
       ../../home/neovim

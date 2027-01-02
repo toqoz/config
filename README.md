@@ -233,6 +233,20 @@ ssh -t agent@forge01 codex mcp login Figma_1 --no-browser
 After signing in, the browser fails to load a `localhost` redirect.
 Copy the full URL from the address bar and paste it at the prompt.
 
+### DSH
+
+DSH prints a new sign-in token to its log each time it starts. A browser needs it once and then stays signed in for 30 days, across restarts too.
+Move the token from the log into the item `DSH forge01` in the 1Password vault `Shared with Agents of Forge`, from either Mac:
+
+```sh
+dsh-token
+```
+
+To sign in a browser, open the item's `sign-in URL`. After a restart, run `dsh-token` again first.
+
+The command signs in to 1Password the way `op` does in the shell ([home/zsh/functions/op](home/zsh/functions/op)). The service account needs read and write access to the vault.
+In an SSH session on forge01, unlock the Keychain first, as described below.
+
 ### Where credentials go
 
 | Credentials | Storage over SSH |
