@@ -176,8 +176,6 @@
         modules = [
           darwinModule
           sops-nix.darwinModules.sops
-          ./darwin/git-identities.nix
-          ./darwin/ssh-secrets.nix
           home-manager.darwinModules.home-manager
           {
             users.users.${username}.home = "/Users/${username}";
@@ -301,6 +299,10 @@
           type = "app";
           program = "${mkDeployCommand "forge01"}/bin/deploy-forge01";
         };
+        deploy-builder01 = {
+          type = "app";
+          program = "${mkDeployCommand "builder01"}/bin/deploy-builder01";
+        };
         deploy-remilis = {
           type = "app";
           program = "${mkLocalDeployCommand "remilis"}/bin/deploy-remilis";
@@ -347,6 +349,10 @@
               forge = self.darwinConfigurations.forge01.config;
               remilis = self.darwinConfigurations.remilis.config;
             };
+            builder01 = import ./checks/builder01.nix {
+              inherit pkgs lib;
+              runner = self.darwinConfigurations.builder01.config;
+            };
             ras01-object-storage = import ./checks/ras01-object-storage.nix {
               inherit pkgs lib;
               ras01 = self.nixosConfigurations.ras01.config;
@@ -368,6 +374,7 @@
       darwinConfigurations = nixpkgs.lib.mapAttrs mkDarwinHost {
         remilis = import ./hosts/remilis;
         forge01 = import ./hosts/forge01;
+        builder01 = import ./hosts/builder01;
       };
 
       # Linux hosts are built on the host itself (or on another aarch64-linux

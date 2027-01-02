@@ -1,7 +1,7 @@
 # config
 
 macOS configuration managed with Nix, nix-darwin, and Home Manager, plus one
-NixOS host. Both macOS hosts share `home/base.nix`; Linux hosts share the
+NixOS host. remilis and forge01 share `home/base.nix`; Linux hosts share the
 smaller `home/linux-base.nix`. Host entry points select their additional tools
 and apps.
 
@@ -9,6 +9,7 @@ and apps.
 | ---- | ------ | ------- | ------- |
 | remilis | aarch64-darwin | toqoz | Development and desktop |
 | forge01 | aarch64-darwin | agent | Development subset |
+| builder01 | aarch64-darwin | steward | GitHub Actions runner for a private repository |
 | ras01 | aarch64-linux | nixos | Raspberry Pi 3B running object storage |
 | harbor01 | x86_64-linux | nixos | GMKtec G3S with an encrypted disk, running the GitHub gateway |
 
@@ -19,6 +20,7 @@ updates after that, see [Update](#update).
 
 Every host follows the same six steps below. The per-host sections after
 that cover what only some machines need.
+builder01 has its own order of steps, in [hosts/builder01/README.md](hosts/builder01/README.md).
 
 1. Install the Xcode Command Line Tools and wait for installation to finish. Homebrew's installer requires the CLT's git, so installing it first keeps the installer from adding it later and re-pointing `xcode-select`.
 
@@ -69,6 +71,7 @@ that cover what only some machines need.
    | ---- | ------------------------ | --------------- |
    | remilis | `nix run .#build-remilis` | `nix run .#switch-remilis` |
    | forge01 | `nix run .#build-forge01` | `nix run .#switch-forge01` |
+   | builder01 | `nix run .#build-builder01` | `nix run .#switch-builder01` |
 
 After the first activation, run `asdf install` to install the configured runtimes.
 
@@ -136,6 +139,23 @@ Do this once, on forge01's screen (Screen Sharing works).
    sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
    ```
 
+### Set up deploys to builder01
+
+Do this once, on builder01's screen (Screen Sharing works). Follow [hosts/builder01/README.md](hosts/builder01/README.md)
+first; its `accounts` step creates the `deploy` account.
+
+1. Run `git pull --ff-only` and `nix run .#switch-builder01` from `steward` while `controller` is logged in.
+2. Open System Settings > Privacy & Security > Full Disk Access and press `+`.
+   Press Cmd+Shift+G and choose `/Library/PrivilegedHelperTools/net.toqoz.nix-deploy`.
+   macOS allows only approved programs to update app bundles, so the job stops before switching without this access.
+3. In the Tailscale policy, allow Tailscale SSH from your own devices to builder01 as `deploy`, but not from builder01. macOS Remote Login stays off.
+4. Check through Tailscale SSH that each of these fails on builder01 as `steward`. If one succeeds, the deploy account or passwordless kickstart is reachable without the intended authentication.
+
+   ```sh
+   ssh deploy@builder01 true
+   sudo -k; sudo -n /bin/launchctl kickstart system/net.toqoz.nix-deploy
+   ```
+
 ## Update
 
 Routine operations once a machine is set up. Day to day, work happens on
@@ -143,10 +163,11 @@ remilis: commit integrated changes, push, then run the host's deploy app.
 
 | App | Run on | Applies | Use for |
 | --- | ------ | ------- | ------- |
-| `build-<host>` | Either Mac | Nothing; it only builds this checkout | Checking a change |
+| `build-<host>` | Any Mac | Nothing; it only builds this checkout | Checking a change |
 | `switch-<host>` | The target Mac | This checkout, with sudo | First activations and the changes listed below |
 | `deploy-remilis` | remilis | GitHub's `main`, as root under launchd, started with sudo | Routine remilis updates |
 | `deploy-forge01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine forge01 updates |
+| `deploy-builder01` | remilis | GitHub's `main`, as the `deploy` account and without a password | Routine builder01 updates, while `controller` is logged in |
 
 For a routine update, push integrated changes, then run the host's deploy app from that host:
 
@@ -154,10 +175,11 @@ For a routine update, push integrated changes, then run the host's deploy app fr
 nix run .#deploy-remilis
 ```
 
-For forge01, run from remilis:
+For forge01 or builder01, run from remilis:
 
 ```sh
 nix run .#deploy-forge01
+nix run .#deploy-builder01
 ```
 
 Each deploy lists the commits since the last deploy, fast-forwards the checkout, starts the launchd job `net.toqoz.nix-deploy`, and prints the job's log until the switch ends.
@@ -182,7 +204,7 @@ Background: [docs/decisions/006-forge01-launchd-deploy.md](docs/decisions/006-fo
 
 ## Run containers
 
-`docker`, `docker compose`, and `docker buildx` work on both Macs. [Colima](home/colima.nix) runs Docker Engine in a VM that starts at login.
+`docker`, `docker compose`, and `docker buildx` work on remilis and forge01. [Colima](home/colima.nix) runs Docker Engine in a VM that starts at login.
 
 - Containers can bind-mount only the home directory and `/nix/store`. Any other host path appears empty.
 - A VM keeps the size it started with. After changing its CPUs or memory, or if it hangs, restart it. This stops the containers; those with a restart policy come back.
@@ -297,7 +319,7 @@ Skill selection and local adaptations live in
 
 For changes in this repository, build each affected host, run `nix flake check`
 and `node --test t/*.test.mts`, then commit. Apply committed changes from `main`
-with `deploy-remilis` and `deploy-forge01`.
+with `deploy-remilis`, `deploy-forge01`, and `deploy-builder01`.
 
 Some updates require work outside this repository:
 
@@ -317,6 +339,7 @@ Unless noted below, these packages have no configured app self-update path.
 | android-cli | [Overlay](packages/android-cli-overlay.nix) |
 | blender | [Package](packages/blender.nix) |
 | clawpatrol | [Package](packages/clawpatrol.nix) |
+| ghalet | [Package](packages/ghalet.nix) |
 | Kanary | [Package](packages/kanary.nix) |
 | modern-web-guidance | [Package](packages/modern-web-guidance.nix) |
 | ntn | [Package](packages/ntn.nix) |
@@ -329,6 +352,7 @@ Unless noted below, these packages have no configured app self-update path.
 - android-cli: the overlay carries a newer version and hash than the locked nixpkgs, because `android apksim` needs 1.1.17205650. That part turns itself off once nixpkgs catches up; the rename to `android-cli` must stay, since apksim refuses to start from a parent binary with another name.
 - blender: pinned to the 4.5 LTS line, which the `blender` casks do not offer because they track the current release.
 - clawpatrol: the gateway on harbor01 and its clients on remilis and forge01 share this pin. After an update, check whether `home/github-gateway/git.sh` is still needed.
+- ghalet: runs on builder01. The runner VM on forge01 pins its own version in `darwin/ghalet/lima.yaml`; update both together.
 - Kanary: automatic checks and installation are disabled in [app settings](darwin/apps/kanary.nix). Restart the app after switching.
 - vite-plus: `VP_NO_UPDATE_CHECK=1` disables update checks and notices. The wrapper installs the pinned backend on first use and restores it if the active version changes. Manual `vp upgrade` can still change the version until the next wrapper invocation.
 
