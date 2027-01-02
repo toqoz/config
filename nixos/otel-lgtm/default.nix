@@ -6,6 +6,7 @@ let
   cfg = config.services.otelLgtm;
   inherit (lib) mkOption types;
 
+  hardening = import ../../lib/systemdHardening.nix { inherit lib; };
   stateDir = "/var/lib/otel-lgtm";
   dataDir = "${stateDir}/data";
 
@@ -156,7 +157,7 @@ in
       description = "Quota dashboard read-only JSON API";
       wantedBy = [ "multi-user.target" ];
       after = [ "podman-otel-lgtm.service" ];
-      serviceConfig = {
+      serviceConfig = hardening.mkDefaults hardening.service // {
         ExecStart = "${pkgs.python3}/bin/python3 -B ${../../home/quota-dashboard/api.py}";
         Environment = [
           "QUOTA_API_PORT=${toString cfg.api.port}"
@@ -165,19 +166,7 @@ in
         DynamicUser = true;
         Restart = "always";
         RestartSec = 5;
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectKernelTunables = true;
-        ProtectKernelModules = true;
-        ProtectKernelLogs = true;
-        ProtectControlGroups = true;
         RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
-        RestrictNamespaces = true;
-        LockPersonality = true;
-        MemoryDenyWriteExecute = true;
       };
     };
 
