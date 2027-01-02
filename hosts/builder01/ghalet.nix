@@ -21,9 +21,25 @@ in
     }
   ];
 
-  # Rust is on the jobs' PATH via /run/current-system/sw/bin. Nix owns the
-  # toolchain, so it updates with the flake instead of a per-account install.
-  environment.systemPackages = [ ghalet pkgs.cargo pkgs.rustc ];
+  environment.systemPackages = [ ghalet pkgs.rustup ];
+
+  # Give the runner account a default toolchain so plain cargo/rustc work.
+  # Repositories can still select their own via rust-toolchain.toml, which
+  # rustup installs into the runner home on demand.
+  system.activationScripts.runnerRustup.text = ''
+    if ! /usr/bin/sudo -u ${jobs} /usr/bin/env HOME=/Users/${jobs} \
+      PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+      CARGO_HOME=/Users/${jobs}/.cargo RUSTUP_HOME=/Users/${jobs}/.rustup \
+      ${pkgs.rustup}/bin/rustup default >/dev/null 2>&1; then
+      echo "setting up the default Rust toolchain for ${jobs}" >&2
+      if ! /usr/bin/sudo -u ${jobs} /usr/bin/env HOME=/Users/${jobs} \
+        PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+        CARGO_HOME=/Users/${jobs}/.cargo RUSTUP_HOME=/Users/${jobs}/.rustup \
+        ${pkgs.rustup}/bin/rustup default stable; then
+        echo "Warning: Rust stable was not installed for ${jobs}; check the network and reapply." >&2
+      fi
+    fi
+  '';
 
   # Upstream's packaging/sudoers with the names used here. ghalet also needs to
   # be in the primary group of the job account; both have macOS's default, staff.

@@ -99,9 +99,10 @@ Linuxのジョブは引き続き[forge01のVM](../../darwin/ghalet/README.md)で
 Linuxのforge01 VMと違い、macOSでは次のものを個別に用意する。
 
 - **ビルドツール**: Xcode Command Line Tools（`git`、`make`、`clang`）をルートのREADMEに従って入れる。
-- **Rust**: [ghalet.nix](ghalet.nix) の `environment.systemPackages` で nixpkgs の `cargo` と `rustc` を入れている。
-  ジョブのPATHに入り、版はflakeのnixpkgsに固定される。`rust-toolchain.toml` による版の自動選択はない。
-  cargoのキャッシュは `/Users/runner/.cargo` に残り、ジョブ間で共有される。
+- **Rust**: [ghalet.nix](ghalet.nix) の `environment.systemPackages` で nixpkgs の `rustup` を入れている。
+  activationがrunnerに既定のtoolchain `stable` を用意する（未設定のときだけ導入するので、初回のswitchではダウンロードが走る）。
+  リポジトリの `rust-toolchain.toml` があれば、ジョブはその版をrustupがrunnerのホームに自動導入して使う。
+  toolchainとcargoのキャッシュは `/Users/runner/.rustup` と `.cargo` に残り、ジョブ間で共有される。
 - **Playwright**: macOSには必要なライブラリとCJKフォントがあるため、追加パッケージは要らない。
   workflowでは `npx playwright install chromium` を `--with-deps` なしで実行する。
   ブラウザは `/Users/runner/Library/Caches/ms-playwright` に残り、ジョブ間で共有される。
