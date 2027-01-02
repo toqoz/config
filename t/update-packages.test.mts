@@ -9,7 +9,7 @@ import {
   replaceHashAfterName,
   replaceVersion,
   updatePackage,
-} from '../.github/update-packages.mts';
+} from '../scripts/update-packages.mts';
 
 function withRoot(fn: (root: string) => Promise<void>) {
   const root = mkdtempSync(join(tmpdir(), 'update-packages-'));

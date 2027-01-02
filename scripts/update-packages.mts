@@ -1,9 +1,9 @@
 // Update locally packaged releases after their cooldown.
 //
-// The configuration lives in .github/update-packages.json. The workflow runs
-// this script daily, then opens a pull request when any file changed. Version
-// and hash updates are computed here so the workflow needs no extra tools
-// beyond nix.
+// The configuration lives in scripts/update-packages.json. The weekly launchd
+// job on remilis runs this script in a temporary worktree, then opens a pull
+// request when any file changed. Version and hash updates are computed here so
+// the job needs no extra tools beyond nix.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -213,7 +213,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   const groupIndex = argv.indexOf('--group');
   const onlyGroup = groupIndex === -1 ? undefined : argv[groupIndex + 1];
   const root = process.cwd();
-  const config: Config = JSON.parse(readFileSync(join(root, '.github/update-packages.json'), 'utf8'));
+  const config: Config = JSON.parse(readFileSync(join(root, 'scripts/update-packages.json'), 'utf8'));
   for (const [groupName, group] of Object.entries(config.groups)) {
     if (onlyGroup && onlyGroup !== groupName) continue;
     for (const [name, pkg] of Object.entries(group.packages)) {
