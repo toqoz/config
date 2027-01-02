@@ -27,15 +27,17 @@ in
   # Repositories can still select their own via rust-toolchain.toml, which
   # rustup installs into the runner home on demand.
   system.activationScripts.postActivation.text = lib.mkAfter ''
-    if ! /usr/bin/sudo -u ${jobs} /usr/bin/env HOME=/Users/${jobs} \
-      PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-      CARGO_HOME=/Users/${jobs}/.cargo RUSTUP_HOME=/Users/${jobs}/.rustup \
-      ${pkgs.rustup}/bin/rustup default >/dev/null 2>&1; then
-      echo "setting up the default Rust toolchain for ${jobs}" >&2
-      if ! /usr/bin/sudo -u ${jobs} /usr/bin/env HOME=/Users/${jobs} \
+    as_runner() {
+      /usr/bin/sudo -u ${jobs} /usr/bin/env HOME=/Users/${jobs} \
         PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-        CARGO_HOME=/Users/${jobs}/.cargo RUSTUP_HOME=/Users/${jobs}/.rustup \
-        ${pkgs.rustup}/bin/rustup default stable; then
+        CARGO_HOME=/Users/${jobs}/.cargo RUSTUP_HOME=/Users/${jobs}/.rustup "$@"
+    }
+    if ! as_runner ${pkgs.rustup}/bin/rustc --version >/dev/null 2>&1; then
+      echo "setting up the default Rust toolchain for ${jobs}" >&2
+      # Drop a half-installed stable toolchain, which rustup otherwise keeps.
+      as_runner ${pkgs.rustup}/bin/rustup toolchain uninstall stable >/dev/null 2>&1 || true
+      if ! as_runner ${pkgs.rustup}/bin/rustup default stable ||
+         ! as_runner ${pkgs.rustup}/bin/rustc --version >/dev/null 2>&1; then
         echo "Warning: Rust stable was not installed for ${jobs}; check the network and reapply." >&2
       fi
     fi
