@@ -10,7 +10,7 @@ test('Grok Bot notification admission, lifecycle, durable delivery and HTTP beha
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
-test('each host wires synchronous hooks to a stable command and a separate delivery worker', () => {
+test('each host with coding agents wires synchronous hooks to a stable command and a separate delivery worker', () => {
   const hosts = JSON.parse(execFileSync('nix', ['eval', '--json', '.#darwinConfigurations', '--apply',
     `(hosts: builtins.mapAttrs (_: host: let hm = builtins.head (builtins.attrValues host.config.home-manager.users); in {
       command = hm.my.grokbotNotify.command;
@@ -18,7 +18,7 @@ test('each host wires synchronous hooks to a stable command and a separate deliv
       pi = hm.home.file.".pi/agent/extensions/grokbot-notify.ts".text;
       worker = hm.launchd.agents.grokbot-notify.config;
       stateHome = hm.xdg.stateHome;
-    }) hosts)`], { encoding: 'utf8' }));
+    }) { inherit (hosts) forge01 remilis; })`], { encoding: 'utf8' }));
   for (const name of Object.keys(hosts)) {
     const host = hosts[name];
     assert.ok(!host.command.startsWith('/nix/store/'), 'hook trust must survive package updates');

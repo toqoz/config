@@ -4,9 +4,11 @@
   ./apps/chrome.nix
   ./apps/ollama.nix
   ./apps/rex.nix
+  ./git-identities.nix
   ./homebrew.nix
   ./nix.nix
   ./softnet.nix
+  ./ssh-secrets.nix
   ./tailscaled.nix
   ./unfree.nix
 ]
